@@ -15,7 +15,8 @@ const script = join(
   'check-diagram-labels.mts',
 );
 
-const SVG_LABELS = '%%{init: {"htmlLabels": false}}%%';
+const SVG_LABELS =
+  '%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%';
 
 const REASON = `This text draws 1 diagram with HTML labels, which Safari and Chrome cut off. Put ${SVG_LABELS} on the line before the keyword of each flowchart, stateDiagram-v2 and classDiagram, then repeat the command.`;
 
@@ -33,6 +34,42 @@ const CASES: { name: string; command: string; expected: string | null }[] = [
       '  a["Load"] --> b["Show"]',
     ]),
     expected: null,
+  },
+  {
+    name: 'pull request body with the short line is silent',
+    command: pullRequest([
+      '%%{init: {"htmlLabels": false}}%%',
+      'flowchart TD',
+      '  a["Load"] --> b["Show"]',
+    ]),
+    expected: null,
+  },
+  {
+    name: 'pull request body with htmlLabels true is denied',
+    command: pullRequest([
+      '%%{init: {"htmlLabels": true}}%%',
+      'flowchart TD',
+      '  a["Load"] --> b["Show"]',
+    ]),
+    expected: REASON,
+  },
+  {
+    name: 'pull request body with a directive that lacks htmlLabels is denied',
+    command: pullRequest([
+      '%%{init: {"flowchart": {"htmlLabels": false}}}%%',
+      'flowchart TD',
+      '  a["Load"] --> b["Show"]',
+    ]),
+    expected: REASON,
+  },
+  {
+    name: 'pull request body with a malformed directive is denied',
+    command: pullRequest([
+      '%%{init: {"htmlLabels": false}%%',
+      'flowchart TD',
+      '  a["Load"] --> b["Show"]',
+    ]),
+    expected: REASON,
   },
   {
     name: 'issue body with a state diagram without the line is denied',
