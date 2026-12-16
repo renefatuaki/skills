@@ -53,8 +53,12 @@ type Mermaid = {
  */
 const DELIMITER_ROW = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/;
 
-/** The directive that makes Mermaid draw every label as SVG text, as the diagrams skill writes it. Without it a flowchart, a state diagram and a class diagram draw HTML labels, which Safari and Chrome cut off at a page zoom other than 100 %. */
-export const SVG_LABELS = '%%{init: {"htmlLabels": false}}%%';
+/** The directive that makes Mermaid draw every label as SVG text, as the diagrams skill writes it. Without it a flowchart, a state diagram and a class diagram draw HTML labels, which Safari and Chrome cut off at a page zoom other than 100 %. On GitHub the top-level key alone converts the node labels and the `flowchart` key alone only the edge labels. */
+export const SVG_LABELS =
+  '%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%';
+
+/** Matches a `%%{init: ...}%%` directive and captures its JSON. */
+const INIT_DIRECTIVE = /^%%\{\s*init\s*:\s*(.*)\}%%$/;
 
 /** Matches the keyword of a type that draws HTML labels without the directive. */
 const HTML_LABEL_KEYWORD =
@@ -141,8 +145,23 @@ function drawsHtmlLabels({ body }: Diagram): boolean {
     .map(line => line.trim());
 
   return (
-    HTML_LABEL_KEYWORD.test(head.at(-1) ?? '') && !head.includes(SVG_LABELS)
+    HTML_LABEL_KEYWORD.test(head.at(-1) ?? '') && !head.some(setsSvgLabels)
   );
+}
+
+/** Tells whether a line is an init directive whose JSON sets `htmlLabels` to false at the top level, with any other keys beside it. */
+function setsSvgLabels(line: string): boolean {
+  const json = INIT_DIRECTIVE.exec(line)?.[1];
+
+  if (json === undefined) {
+    return false;
+  }
+
+  try {
+    return JSON.parse(json)?.htmlLabels === false;
+  } catch {
+    return false;
+  }
 }
 
 /** Returns the index of the keyword line, the first after the front matter that is neither blank, a comment nor a directive, or the length of the body when there is none. */

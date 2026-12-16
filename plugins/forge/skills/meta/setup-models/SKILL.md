@@ -19,30 +19,29 @@ Write `~/.claude/rules/models.md`, a user-level rule that sets this plugin's mod
 
 ### 2. Load current state
 
-The default role-to-model mapping is the rule shape shown in step 5 below. If `~/.claude/rules/models.md` already exists, read it and treat its `# budget` line, its `effort` line, its role values with their `~` and `=` marks, its `codex minimum` line, and its `antigravity minimum` line as the current choices. Otherwise start from those defaults. A line whose role is not in step 5, such as `how critics`, is from a retired role. Drop it. A legacy Cursor rule at `~/.cursor/rules/pstack-models.mdc` is not read. Mention it if it exists, since its Grok and Cursor slugs do not apply here.
+The default role-to-model mapping is the rule shape shown in step 5 below. If `~/.claude/rules/models.md` already exists, read it and treat its `# budget` line, its `effort` line, its role values with their `~` and `=` marks, its `codex minimum` line, and its `antigravity minimum` line as the current choices. Otherwise start from those defaults. A line whose role is not in step 5, such as `hardest tasks`, `architect runners`, `reflect tooling`, or `why investigators`, is from a retired role. Drop it. A legacy Cursor rule at `~/.cursor/rules/pstack-models.mdc` is not read. Mention it if it exists, since its Grok and Cursor slugs do not apply here.
 
 ### 3. Budget, map, and confirm
 
-**(a) Ask for a budget.** Prefer AskUserQuestion over free text. Offer these four options with these exact labels, and name the current budget when the rule records one. With no rule, say that `large` matches the skill defaults.
+**(a) Ask for a budget.** Prefer AskUserQuestion over free text. Offer these three options with these exact labels, and name the current budget when the rule records one. With no rule, say that `large` matches the skill defaults.
 
-- `unlimited — one effort step up`
 - `large — defaults`
 - `medium — one effort step down`
 - `small — two effort steps down`
 
-**(b) Ask for the code model.** Ask which Claude model the code roles run on, per **Code model** in `${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/references/model-roles.md`. Prefer AskUserQuestion with the labels `sonnet — defaults`, `opus`, and `fable`. On a re-run, offer first the model the code roles share. When they hold different models, offer first `keep — each code role keeps its model`. A code role whose value is `inherit`, a Codex entry, or an Antigravity entry keeps it.
+**(b) Ask for the code model.** Ask which Claude model the code roles run on, per **Code model** in `${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/references/model-roles.md`. Prefer AskUserQuestion with the labels `opus — defaults`, `sonnet`, and `fable`. On a re-run, offer first the model the code roles share. When they hold different models, offer first `keep — each code role keeps its model`. A code role whose value is `inherit`, a Codex entry, or an Antigravity entry keeps it.
 
 **(c) Ask for the effort mode.** Ask whether every entry spawns with exactly its effort or the agent adjusts it to the job before each spawn, per **Effort mode** in `${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/references/model-roles.md`. Prefer AskUserQuestion with the labels `fixed — every entry runs with its effort` and `adaptive — the agent adjusts the effort per spawn`. Offer the current mode first on a re-run, otherwise `fixed`. Say that step (e) can give a single entry the other mode with a mark.
 
-**(d) Apply the budget.** Start from the defaults, put the model of step (b) on the code roles, and on a re-run keep any other role the user changed by model, list, or `inherit`. With `keep`, the code roles count as other roles. The effort ladder is `max` > `xhigh` > `high` > `medium` > `low`. A budget shifts every `<model>/<effort>` entry, panel entries included, along that ladder from its default effort, and clamps at both ends. So `unlimited` turns `opus/xhigh` into `opus/max` and `sonnet/high` into `sonnet/xhigh`. `small` turns them into `opus/medium` and `sonnet/low`. A `codex:<model>/<effort>` entry shifts the same way but tops out at `xhigh`, so `unlimited` leaves `codex:astra/xhigh` unchanged and `small` makes it `codex:astra/medium`. An `antigravity:<model>/<effort>` entry shifts along the whole ladder like a Claude entry, because the script runs the nearest effort the model lists. `unlimited` turns `antigravity:neon/high` into `antigravity:neon/xhigh` and `small` makes it `antigravity:neon/low`. `inherit` does not change. On a re-run, copy each `~` or `=` mark from the current rule onto the shifted entry. A mark alone is no change, so the budget still shifts that entry's effort.
+**(d) Apply the budget.** Start from the defaults, put the model of step (b) on the code roles, and on a re-run keep any other role the user changed by model, list, or `inherit`. With `keep`, the code roles count as other roles. Each role has a target effort, which is its default's effort moved by the budget. `large` keeps it, `medium` lowers it one step, and `small` lowers it two steps, on the ladder `xhigh` > `high` > `medium` > `low`. No role runs above `xhigh`, and a target at the bottom of the ladder stays there. Set the effort of every `<model>/<effort>` entry in the role, panel entries included, to the role's target. So `medium` turns `opus/xhigh` into `opus/high` and `opus/high` into `opus/medium`. `small` turns them into `opus/medium` and `opus/low`. A `codex:<model>/<effort>` entry and an `antigravity:<model>/<effort>` entry shift the same way, so `medium` turns `antigravity:neon/xhigh` into `antigravity:neon/high`. `inherit` does not change. On a re-run, copy each `~` or `=` mark from the current rule onto the shifted entry. A mark alone is no change, so the budget still shifts that entry's effort.
 
-**(e) Show the roles and confirm.** Show every role with its value and the mode of each entry, such as `bug-fix: opus/high (adaptive)`. An entry has the mode of step (c) unless its mark says otherwise. Also list each line step 2 dropped. Ask whether to accept as-is or change specific roles, offering `haiku`, `sonnet`, `opus`, `fable`, `inherit`, `codex:<model>` with a Codex model from step 1, and `antigravity:<model>` with an Antigravity model from step 1, plus an effort. Also offer a mark for an entry that should run in the other mode, `~` for adaptive and `=` for fixed. Drop a mark that repeats the mode of step (c). A Codex entry always names its model and its effort, as in `codex:astra/xhigh`, so the run never falls back to the model and effort in `~/.codex/config.toml`. An Antigravity entry also always names its model and its effort, as in `antigravity:neon/high`, with an effort on the ladder, so the run never falls back to the model of the user's Antigravity settings. Prefer AskUserQuestion over free text. For panel roles (arena runners, architect runners, interrogate reviewers) the value is a list, and one subagent runs per entry, `inherit`, Codex and Antigravity entries included, so the list length sets the count. `arena cross-judge pool` is also a list, but Arena selects one value from it whose model family differs from the parent's when possible. `swarm workers` is the default model for every worker unless a race or comparison assigns another model per arm.
+**(e) Show the roles and confirm.** Show every role with its value and the mode of each entry, such as `bug-fix: opus/high (adaptive)`. An entry has the mode of step (c) unless its mark says otherwise. Also list each line step 2 dropped. Ask whether to accept as-is or change specific roles, offering `haiku`, `sonnet`, `opus`, `fable`, `inherit`, `codex:<model>` with a Codex model from step 1, and `antigravity:<model>` with an Antigravity model from step 1, plus an effort at `xhigh` or below. Also offer a mark for an entry that should run in the other mode, `~` for adaptive and `=` for fixed. Drop a mark that repeats the mode of step (c). A Codex entry always names its model and its effort, as in `codex:astra/xhigh`, so the run never falls back to the model and effort in `~/.codex/config.toml`. An Antigravity entry also always names its model and its effort, as in `antigravity:neon/high`, with an effort on the ladder, so the run never falls back to the model of the user's Antigravity settings. Prefer AskUserQuestion over free text. For panel roles (arena runners, interrogate reviewers) the value is a list, and one subagent runs per entry, `inherit`, Codex and Antigravity entries included, so the list length sets the count. `arena cross-judge pool` is also a list, but Arena runs one judge. It tries only values from a vendor other than the parent's, in list order, so order it by preference. Fable and the other Claude models are one vendor. An `inherit` value never judges. `swarm workers` is the default model for every worker unless a race or comparison assigns another model per arm.
 
 **(f) Ask for the Codex minimum and the Antigravity minimum.** Skip the Codex question when no role holds a Codex entry. Otherwise ask how much usage, in percent of the tighter of the 5-hour and the weekly window, a Codex slot needs left to start. Below it, the slot runs on the Claude model of the same rank. Skip the Antigravity question when no role holds an Antigravity entry. Otherwise ask how much usage, in percent of the tightest limit of the Gemini group, an Antigravity slot needs left to start. Say that `/usage` does not count AI credits, so `0%` fits a user whose credits pay past the limit. Prefer AskUserQuestion, and offer `20%` as the default, `10%`, and `30%`, or the current value first on a re-run.
 
 ### 4. Validate
 
-Every model is one of `haiku`, `sonnet`, `opus`, `fable`, `inherit`, `codex:<model>`, or `antigravity:<model>`. Every Claude effort, without its mark, is on the ladder. Every Codex entry is `codex:<model>/<effort>`, with a Codex model from step 1 and an effort of `xhigh`, `high`, `medium`, `low`, `minimal`, or `none`. A Codex entry is not allowed outside panel roles and `swarm workers`. Every Antigravity entry is `antigravity:<model>/<effort>`, with an Antigravity model from step 1 and an effort on the ladder. An Antigravity entry is not allowed outside panel roles and `swarm workers`. A `~` or `=` mark may follow only an effort, so `inherit~` and `opus~` fail. The code model is `sonnet`, `opus`, `fable`, or `keep`. The effort mode is `fixed` or `adaptive`. The Codex minimum and the Antigravity minimum are whole percents from 0 to 100. If a value fails, stop and ask again.
+Every model is one of `haiku`, `sonnet`, `opus`, `fable`, `inherit`, `codex:<model>`, or `antigravity:<model>`. Every Claude effort, without its mark, is on the ladder, so at `xhigh` or below. Every Codex entry is `codex:<model>/<effort>`, with a Codex model from step 1 and an effort of `xhigh`, `high`, `medium`, `low`, `minimal`, or `none`. A Codex entry is not allowed outside panel roles and `swarm workers`. Every Antigravity entry is `antigravity:<model>/<effort>`, with an Antigravity model from step 1 and an effort on the ladder. An Antigravity entry is not allowed outside panel roles and `swarm workers`. A `~` or `=` mark may follow only an effort, so `inherit~` and `opus~` fail. The code model is `sonnet`, `opus`, `fable`, or `keep`. The effort mode is `fixed` or `adaptive`. The Codex minimum and the Antigravity minimum are whole percents from 0 to 100. If a value fails, stop and ask again.
 
 ### 5. Write the rule
 
@@ -58,26 +57,18 @@ Create `~/.claude/rules/` if needed. Write `~/.claude/rules/models.md` with no f
 # Delete a line to fall back to the skill default. Re-run /setup-models to change it.
 # budget: large
 effort: fixed
-feature, refactoring: sonnet/high
-bug-fix: sonnet/high
-perf-issue: sonnet/high
-hillclimb: sonnet/high
+feature, refactoring: opus/xhigh
+bug-fix: opus/xhigh
+perf-issue: opus/xhigh
+hillclimb: opus/xhigh
 judgment and prose: opus/xhigh
-hardest tasks: opus/xhigh
 follow-up judge: fable/xhigh
 edge-case judge: fable/xhigh
-how explorer: sonnet/high
-how explainer: opus/xhigh
-why investigators: sonnet/high
-why synthesizer: opus/xhigh
-reflect tooling: sonnet/high
-reflect judgment, divergent, synthesizer: opus/xhigh
-arena runners: opus/xhigh, codex:astra/xhigh
-arena cross-judge pool: opus/xhigh, codex:astra/xhigh
-swarm workers: sonnet/high
-architect runners: opus/xhigh, codex:astra/xhigh
-interrogate reviewers: opus/xhigh, codex:astra/xhigh
-codex minimum: 20%
+arena runners: fable/high, opus/high, antigravity:neon/xhigh
+arena cross-judge pool: opus/high, antigravity:neon/xhigh
+swarm workers: opus/high
+interrogate reviewers: fable/high, opus/high, antigravity:neon/xhigh
+antigravity minimum: 20%
 ```
 
 ### 6. Confirm

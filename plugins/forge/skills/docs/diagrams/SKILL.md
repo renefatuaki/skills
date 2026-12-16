@@ -51,8 +51,8 @@ The same question takes the same type inside the code, around it and in the doma
 - Declare the elements in reading order, so the edges cross as little as possible.
 - A comment is `%%` on a line of its own.
 - Meaning stands in the text. A colour or a shape alone never carries it.
-- A `flowchart`, a `stateDiagram-v2` and a `classDiagram` carry the line `%%{init: {"htmlLabels": false}}%%` right before the keyword, after the front matter when there is one. Without it Mermaid draws each label as HTML in a box it measured at 100 % zoom, and Safari and Chrome cut the text off at any other zoom. With it every label is SVG text that wraps inside its shape. The other types draw SVG text on their own.
-- Only the syntax of the Mermaid version that [Mermaid](#mermaid) names. No `click`, no icon, no other `%%{init}%%`, no `config` in the front matter and no ELK layout. Every renderer applies its own theme and layout, so nothing depends on where an element lands.
+- A `flowchart`, a `stateDiagram-v2` and a `classDiagram` carry the line `%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%` right before the keyword, after the front matter when there is one. Without it Mermaid draws each label as HTML in a box it measured at 100 % zoom, and Safari and Chrome cut the text off at any other zoom. With it every label is SVG text that wraps inside its shape. Both keys are needed, because on GitHub the top-level key alone converts the node labels and the `flowchart` key alone only the edge labels. The hook accepts any `%%{init}%%` line that sets the top-level `htmlLabels` to false. The other types draw SVG text on their own.
+- Only the syntax of the Mermaid version that [Mermaid](#mermaid) names. No `click`, no icon, no `%%{init}%%` other than that line, no `config` in the front matter and no ELK layout. Every renderer applies its own theme and layout, so nothing depends on where an element lands.
 
 ## Sources
 
@@ -60,7 +60,7 @@ The table stands right under the diagram, with only a blank line between them. I
 
 ````markdown
 ```mermaid
-%%{init: {"htmlLabels": false}}%%
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   accTitle: How does an order get from the cart to the warehouse?
   checkOrder["Check the order"] --> chargePayment{"Charge the payment"}
@@ -95,7 +95,7 @@ A planned state is a sketch of something that is not built yet, or the effect of
 
 ````markdown
 ```mermaid
-%%{init: {"htmlLabels": false}}%%
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   accTitle: How does an order run once the fraud check exists?
   checkOrder["Check the order"] --> chargePayment{"Charge the payment"}
