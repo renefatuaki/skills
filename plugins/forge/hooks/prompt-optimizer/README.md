@@ -10,7 +10,7 @@ What does the key of the prompt optimizer do with the draft in the prompt box?
 | Trigger | The one glyph at the left end of the row above the prompt, before the progress band. `✦` rewrites the draft, `■` cancels the run and `↶` puts the draft back |
 
 ```mermaid
-%%{init: {"htmlLabels": false}}%%
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   accTitle: What does the key of the prompt optimizer do with the draft in the prompt box?
   state "Wait for the key" as idle

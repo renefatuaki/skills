@@ -5,7 +5,7 @@
 ## What happens to your prompt
 
 ```mermaid
-%%{init: {"htmlLabels": false}}%%
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
     A[Your prompt] --> B[engineering]
     B --> C[Read the principles index]
