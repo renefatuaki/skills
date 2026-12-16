@@ -4,21 +4,11 @@ Idioms for the rules in [../SKILL.md](../SKILL.md). Follow the project's existin
 
 ## Naming
 
-Classes `CapWords`, functions, methods and variables `snake_case`, constants `SCREAMING_SNAKE_CASE`. Booleans read as questions, `is_valid`, `has_content`. A single leading underscore marks a private member. A plain attribute or a `@property` replaces a `get_x()` method that does no work.
+A single leading underscore marks a private member. A plain attribute or a `@property` replaces a `get_x()` method that does no work.
 
 - [PEP 8, naming conventions](https://peps.python.org/pep-0008/#naming-conventions)
 
 ## Guards and errors
-
-Guards are early `return` or `raise` at the top of the function.
-
-```python
-def message_user(user: User | None, message: str | None) -> None:
-    if user is None or message is None or not user.accepts_messages:
-        return
-
-    user.send(message)
-```
 
 Real errors are raised exceptions, one class per failure the caller distinguishes. A returned code, a `None` meaning failure or a `(ok, value)` tuple is synthetic.
 

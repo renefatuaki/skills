@@ -6,26 +6,11 @@ The [typescript-best-practices](../../typescript-best-practices/SKILL.md) skill 
 
 ## Naming
 
-Types, classes, interfaces and React components `UpperCamelCase`, functions and variables `lowerCamelCase`, module-level constants `SCREAMING_SNAKE_CASE` where the project does so. Booleans read as questions, `isValid`, `hasContent`. No `I` prefix on interfaces. Hooks start with `use`.
+Module-level constants `SCREAMING_SNAKE_CASE` where the project does so. No `I` prefix on interfaces. Hooks start with `use`.
 
 - [Google TypeScript Style Guide, naming](https://google.github.io/styleguide/tsguide.html#naming)
 
 ## Guards and errors
-
-Guards are early `return` or `throw` at the top of the function.
-
-```ts
-function messageUser(
-  user: User | undefined,
-  message: string | undefined,
-): void {
-  if (!user || !message || !user.acceptsMessages) {
-    return;
-  }
-
-  user.send(message);
-}
-```
 
 Real errors are thrown `Error` subclasses or, where the project already uses results, discriminated result unions. Avoid error codes, booleans, or message objects alongside normal values, as they can be ignored by the caller.
 

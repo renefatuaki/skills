@@ -4,21 +4,13 @@ Idioms for the rules in [../SKILL.md](../SKILL.md). Follow the project's existin
 
 ## Naming
 
-Types `UpperCamelCase`, everything else `lowerCamelCase`. Booleans read as assertions: `isEmpty`, `hasChanges`, `canSend`. Methods with side effects are verbs, `sort()`, their non-mutating twin takes the `-ed` or `-ing` form, `sorted()`. Argument labels make the call site read as a sentence, `move(from: a, to: b)`, so a parameter container is rarer here than in other languages.
+Booleans read as assertions: `isEmpty`, `hasChanges`, `canSend`. Methods with side effects are verbs, `sort()`, their non-mutating twin takes the `-ed` or `-ing` form, `sorted()`. Argument labels make the call site read as a sentence, `move(from: a, to: b)`, so a parameter container is rarer here than in other languages.
 
 - [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/)
 
 ## Guards and errors
 
 The guard idiom is the `guard` statement, one per precondition or combined, exiting with `return` or `throw`.
-
-```swift
-func messageUser(_ user: User?, _ message: String?) {
-  guard let user, let message, user.acceptsMessages else { return }
-
-  user.send(message)
-}
-```
 
 Real errors are `throws` with an `Error` enum, or `Result` where the project already returns results. A returned status code or optional-as-error is synthetic.
 
