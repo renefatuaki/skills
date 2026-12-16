@@ -3,7 +3,7 @@ name: clipboard
 description: clipboard, hands a text the user will paste somewhere else to the macOS clipboard, or to TextEdit when there are several, in place of writing it out in the reply. Use whenever you write a text meant to be pasted outside this session, such as an email, a chat message, a prompt for another tool, a post or a comment, even when the user does not say "copy". Not for code or files that go into the repository.
 ---
 
-The user pastes the text from the clipboard or from TextEdit, never from the terminal. The reply names the text and its file, and never holds the text.
+The user pastes the text from the clipboard or from TextEdit, never from the terminal.
 
 ## Steps
 

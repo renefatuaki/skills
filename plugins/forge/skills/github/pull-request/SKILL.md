@@ -47,7 +47,7 @@ Rules for every GitHub pull request you create. A pull request carries a test pl
    - **Notes for the reviewer** are left out when empty.
    - **Collapsed sections.** Tradeoffs, Automated coverage and Prerequisites put their content under the heading into `<details>` … `</details>`, with a one-line `<summary>` of the gist and a blank line after it. Code in the summary is `<code>`, not backticks. Notes for the reviewer collapse only the review history, into `<details><summary>Review history</summary>` … `</details>`.
    - **A pull request that already exists** is revised from what it says. Read its title and body first, then bring every section up to date with the branch and keep what still holds, whoever wrote it.
-   - Cut pass, once the sections are written. Reread the body and delete every sentence, collapsed or not, whose removal changes neither what the reviewer does nor how they judge a step.
+   - Write no sentence, collapsed or not, whose removal changes neither what the reviewer does nor how they judge a step.
    - Metadata. The assignee is the user's login from `gh api user --jq .login`. The reviewer is the user, plus whoever the user named. Label and milestone are the issue's. A pull request never goes into a project, because the issue is the item on the board and its Development section already links the pull request.
 6. **Open the pull request**, ready for review and without asking. Tidy the history with the `tidy-history` skill, naming the base of step 3 and that this skill rebases the layers above. A layer of a split skips the tidy, which step 4 ran. Then run the local check, push the branch and create the pull request, the body from a quoted heredoc. A flag without a value is left out.
 
