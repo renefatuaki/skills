@@ -37,6 +37,13 @@ const IGNORE_CHECK = '`git check-ignore -q ';
 
 const LOCAL_EXCLUDE = '`$(git rev-parse --git-common-dir)/info/exclude`';
 
+/** Matches the ignore check run in the worktree itself or through `git -C <worktree>`. */
+const ANY_IGNORE_CHECK = /`git (-C \S+ )?check-ignore -q /;
+
+/** Matches the local exclude file read in the worktree itself or through `git -C <worktree>` as an absolute path. */
+const ANY_LOCAL_EXCLUDE =
+  /`\$\(git (-C \S+ rev-parse --path-format=absolute|rev-parse) --git-common-dir\)\/info\/exclude`/;
+
 const DISK_CHECK = 'Before a build, run `df -h ';
 
 const DISK_LIMIT =
@@ -71,7 +78,7 @@ const CASES: { name: string; failures: () => string[] }[] = [
         .filter(path => {
           const text = read(path);
 
-          return !text.includes(IGNORE_CHECK) || !text.includes(LOCAL_EXCLUDE);
+          return !ANY_IGNORE_CHECK.test(text) || !ANY_LOCAL_EXCLUDE.test(text);
         })
         .map(
           path =>
