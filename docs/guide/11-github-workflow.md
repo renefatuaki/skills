@@ -99,7 +99,7 @@ The [`pull-request-review`](../../plugins/forge/skills/github/pull-request-revie
 /cleanup-merged
 ```
 
-GitHub closes an issue by the `Closes` keyword of a PR only when the PR merges into the default branch, so a ticket merged into `dev` stays open. The [`cleanup-merged`](../../plugins/forge/skills/github/cleanup-merged/SKILL.md) skill finds your merged PRs by itself, in the repository of the current folder or, in a workspace of sibling repositories, in every repository one level below it.
+Plain words load it too, such as "räum auf", "ist gemergt" or "clean up". GitHub closes an issue by the `Closes` keyword of a PR only when the PR merges into the default branch, so a ticket merged into `dev` stays open. The [`cleanup-merged`](../../plugins/forge/skills/github/cleanup-merged/SKILL.md) skill finds your merged PRs by itself, in the repository of the current folder or, in a workspace of sibling repositories, in every repository one level below it.
 
 1. It ticks the criteria that ticked steps of the PR's test plan prove, closes the issue and sets it to Done on the board.
 2. It closes an epic once its last sub-issue is closed.

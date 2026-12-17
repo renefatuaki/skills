@@ -1,8 +1,7 @@
 ---
 name: cleanup-merged
-description: cleanup-merged, the cleanup after the user's merged pull requests. Closes the issues they finished and the epics those complete, removes their worktrees and branches, locally and on GitHub, and fast-forwards the main checkout. Use when the user runs /cleanup-merged after merging pull requests.
+description: cleanup-merged, the cleanup after the user's merged pull requests. Closes the issues they finished and the epics those complete, removes their worktrees and branches, locally and on GitHub, and fast-forwards the main checkout. Use whenever the user says pull requests are merged or asks to clean up after a merge, such as "clean up", "räum auf" or "ist gemergt", in any language, even when they do not name the skill.
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/cleanup-merged.mts), Bash(node ${CLAUDE_SKILL_DIR}/../issue/scripts/tick-criteria.mts *), Bash(node ${CLAUDE_SKILL_DIR}/../../workflow/engineering/scripts/github-issue-status.mts *), Bash(gh auth status:*), Bash(gh issue view:*), Bash(gh issue close:*)
-disable-model-invocation: true
 ---
 
 Cleans up after the user's merged pull requests, which it finds by itself. It closes the issues they finished and the epics those complete, removes their worktrees and branches, and fast-forwards the main checkout. Every deletion runs through its script. Remove nothing yourself, and leave what the script kept.
