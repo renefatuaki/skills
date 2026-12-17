@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Stands in for xcrun, xcodebuild and sleep, so the skill's commands run without a simulator and log what they received. */
+/** Stands in for xcrun, xcodebuild, sleep and uuidgen, so the skill's commands run without a simulator and log what they received. */
 const STAND_INS = join(root, 'tests', 'fixtures', 'control-ios', 'bin');
 
 /** Matches a placeholder an agent fills in the skill's commands, such as `<scheme>` or `<argument>...`. */
@@ -66,7 +66,7 @@ const SCREENSHOT_REPLY =
 
 /** Lists the commands that give each agent a device of its own, named after its worktree, from creation to deletion. */
 const OWN_DEVICE = [
-  'xcrun simctl create "control-ios-$(basename "$(git rev-parse --show-toplevel)")"',
+  'xcrun simctl create "control-ios-$(basename <worktree>)-$(uuidgen | cut -c1-8)"',
   'xcrun simctl bootstatus <udid> -b',
   'xcrun simctl delete <udid>',
 ];
@@ -226,6 +226,20 @@ const CASES: { name: string; failures: () => string[] }[] = [
           ? []
           : [`${SKILL} leaves the device create returned`]),
       ];
+    },
+  },
+  {
+    name: 'Given two agents whose Bash calls start in the same folder, when each creates its device, then the two devices get different names',
+    failures: () => {
+      const [first, second] = [runSkill(), runSkill()].map(
+        ({ calls }) => calls.find(call => call[2] === 'create')?.[3],
+      );
+
+      return first !== undefined && first !== second
+        ? []
+        : [
+            `${SKILL} names the devices of two agents "${first}" and "${second}"`,
+          ];
     },
   },
 ];

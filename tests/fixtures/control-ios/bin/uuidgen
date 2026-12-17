@@ -1,0 +1,5 @@
+#!/usr/bin/env node
+
+// Stands in for the macOS uuidgen, which a Linux runner may lack, and prints a new UUID in capitals.
+
+console.log(require('node:crypto').randomUUID().toUpperCase());
