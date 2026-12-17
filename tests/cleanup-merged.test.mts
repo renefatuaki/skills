@@ -374,6 +374,82 @@ const CASES: {
     },
   },
   {
+    name: 'Given a merged stack whose middle layer the search of merged pull requests misses, when the cleanup runs, then it removes every stack/… layer locally and on GitHub',
+    build: caseFolder => {
+      const app = createRepository(caseFolder, 'app');
+      const ticket = join(caseFolder, 'workspace', 'app-3');
+      const top = 'feat/3-plus-only';
+      const layers = [`stack/${top}/1`, `stack/${top}/2`];
+
+      git(app.path, 'worktree', 'add', '-q', '-b', top, ticket, 'dev');
+
+      const heads = [...layers, top].map((branch, index) => {
+        const head = commitFile(ticket, `layer-${index + 1}.txt`);
+
+        if (branch !== top) {
+          git(ticket, 'branch', branch, head);
+        }
+
+        git(
+          ticket,
+          'push',
+          '-q',
+          'origin',
+          `${branch}:refs/heads/${branch}`,
+          `${branch}:refs/pull/${27 + index}/head`,
+        );
+
+        return head;
+      });
+
+      squashMerge(app, top);
+      app.merged.push(
+        pullRequest(app, {
+          number: 29,
+          branch: top,
+          head: heads[2],
+          body: 'Closes #3',
+        }),
+        pullRequest(app, {
+          number: 27,
+          branch: layers[0],
+          head: heads[0],
+          body: 'Refs #3',
+        }),
+      );
+
+      const before = git(app.path, 'rev-parse', 'dev');
+
+      return {
+        cwd: app.path,
+        report: report({
+          path: app.path,
+          pullRequests: [
+            {
+              ...removedEverywhere(app, 29, top, ticket),
+              removed: [
+                { kind: 'worktree', name: ticket },
+                { kind: 'branch', name: top },
+                { kind: 'remote branch', name: top },
+                { kind: 'branch', name: layers[1] },
+                { kind: 'remote branch', name: layers[1] },
+              ],
+            },
+            {
+              ...pullRequestReport(app, 27, layers[0]),
+              removed: [
+                { kind: 'branch', name: layers[0] },
+                { kind: 'remote branch', name: layers[0] },
+              ],
+            },
+          ],
+          fastForward: fastForwarded(app, before),
+        }),
+        snapshots: new Map([[app, clean(app)]]),
+      };
+    },
+  },
+  {
     name: 'a branch that GitHub rebased in a stack counts as merged',
     build: caseFolder => {
       const app = createRepository(caseFolder, 'app');

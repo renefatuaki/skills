@@ -55,6 +55,15 @@ type MergedPullRequest = {
   readonly criteria: readonly CriterionStep[];
 };
 
+/** A branch a merged pull request left behind, with its tips and whether the pull request holds each. */
+type BranchVerdict = {
+  readonly name: string;
+  readonly tip?: string;
+  readonly remoteTip?: string;
+  readonly isHeld: boolean;
+  readonly isRemoteHeld: boolean;
+};
+
 /** A pull request as `gh pr list --json` prints it. */
 type PullRequestNode = {
   number: number;
@@ -164,9 +173,10 @@ function cleanRepository(path: string): RepositoryReport {
     const repository = readRepository(path);
     const pullRequests = readMergedPullRequests(repository);
     const openIssues = readOpenIssues(path, pullRequests);
+    const mergedBranches = new Set(pullRequests.map(pr => pr.branch));
 
     const reports = pullRequests
-      .map(pr => cleanPullRequest(repository, pr, openIssues))
+      .map(pr => cleanPullRequest(repository, pr, openIssues, mergedBranches))
       .filter(report => report !== null);
 
     return {
@@ -354,19 +364,29 @@ function readOpenIssues(
   return new Set(urls);
 }
 
-/** Removes what the merged pull request left behind and reports it with its open issues, null when it left nothing. */
+/** Removes what the merged pull request left behind, the layers below it in a stack included, and reports it with its open issues, null when it left nothing. */
 function cleanPullRequest(
   repository: Repository,
   pr: MergedPullRequest,
   openIssues: ReadonlySet<string>,
+  mergedBranches: ReadonlySet<string>,
 ): PullRequestReport | null {
-  const isProtected =
-    repository.trunks.has(pr.branch) || repository.openBases.has(pr.branch);
-
-  const tip = isProtected ? undefined : repository.branches.get(pr.branch);
-  const remoteTip = isProtected
-    ? undefined
-    : repository.remoteBranches.get(pr.branch);
+  const branches = [
+    pr.branch,
+    ...stackLayers(repository, pr.branch, mergedBranches),
+  ]
+    .filter(
+      branch =>
+        !repository.trunks.has(branch) && !repository.openBases.has(branch),
+    )
+    .map(branch => ({
+      name: branch,
+      tip: repository.branches.get(branch),
+      remoteTip: repository.remoteBranches.get(branch),
+    }))
+    .filter(
+      branch => branch.tip !== undefined || branch.remoteTip !== undefined,
+    );
 
   const openReferences = pr.issues.filter(issue =>
     openIssues.has(issueUrl(issue)),
@@ -374,36 +394,25 @@ function cleanPullRequest(
 
   const closes = openReferences.filter(issue => issue.closes);
 
-  if (tip === undefined && remoteTip === undefined && closes.length === 0) {
+  if (branches.length === 0 && closes.length === 0) {
     return null;
   }
 
-  // 1. Compare both tips with the pull request before anything goes, so a failed read removes nothing.
-  const isBranchHeld =
-    tip !== undefined && isHeldByPullRequest(repository, pr, tip);
+  // 1. Compare every tip with the pull request before anything goes, so a failed read removes nothing.
+  const verdicts: BranchVerdict[] = branches.map(branch => ({
+    ...branch,
+    isHeld:
+      branch.tip !== undefined &&
+      isHeldByPullRequest(repository, pr, branch.tip),
+    isRemoteHeld:
+      branch.remoteTip !== undefined &&
+      isHeldByPullRequest(repository, pr, branch.remoteTip),
+  }));
 
-  const isRemoteBranchHeld =
-    remoteTip !== undefined && isHeldByPullRequest(repository, pr, remoteTip);
-
-  const leftovers: Leftover[] = [];
-
-  // 2. Remove the local branch with its worktree, or keep both when the branch holds more than the pull request.
-  if (isBranchHeld) {
-    leftovers.push(...removeBranch(repository, pr.branch));
-  } else if (tip !== undefined) {
-    leftovers.push(...keepBranch(repository, pr.branch));
-  }
-
-  // 3. Remove the branch on GitHub the same way.
-  if (isRemoteBranchHeld) {
-    leftovers.push(removeRemoteBranch(repository, pr.branch));
-  } else if (remoteTip !== undefined) {
-    leftovers.push({
-      kind: 'remote branch',
-      name: pr.branch,
-      keptBecause: KEPT_FOR_COMMITS,
-    });
-  }
+  // 2. Remove or keep each branch, locally with its worktree and on GitHub.
+  const leftovers = verdicts.flatMap(verdict =>
+    cleanBranch(repository, verdict),
+  );
 
   return {
     number: pr.number,
@@ -414,6 +423,49 @@ function cleanPullRequest(
     closes: closes.map(issue => issueToClose(pr, issue)),
     refers: openReferences.filter(issue => !issue.closes).map(issueUrl),
   };
+}
+
+/** Finds the layers `stack/<branch>/<k>` below the branch, locally or on GitHub, whose commits its pull request holds, without those the run cleans as a merged pull request of their own. */
+function stackLayers(
+  repository: Repository,
+  branch: string,
+  mergedBranches: ReadonlySet<string>,
+): string[] {
+  const layer = new RegExp(`^stack/${RegExp.escape(branch)}/\\d+$`);
+  const names = new Set([
+    ...repository.branches.keys(),
+    ...repository.remoteBranches.keys(),
+  ]);
+
+  return [...names]
+    .filter(name => layer.test(name) && !mergedBranches.has(name))
+    .sort();
+}
+
+/** Removes the local branch with its worktree and the branch on GitHub that the pull request holds, and keeps each that holds more. */
+function cleanBranch(
+  repository: Repository,
+  verdict: BranchVerdict,
+): Leftover[] {
+  const leftovers: Leftover[] = [];
+
+  if (verdict.isHeld) {
+    leftovers.push(...removeBranch(repository, verdict.name));
+  } else if (verdict.tip !== undefined) {
+    leftovers.push(...keepBranch(repository, verdict.name));
+  }
+
+  if (verdict.isRemoteHeld) {
+    leftovers.push(removeRemoteBranch(repository, verdict.name));
+  } else if (verdict.remoteTip !== undefined) {
+    leftovers.push({
+      kind: 'remote branch',
+      name: verdict.name,
+      keptBecause: KEPT_FOR_COMMITS,
+    });
+  }
+
+  return leftovers;
 }
 
 /** Pairs the issue with the criteria of the test plan when the pull request closes it first, since its steps name the criteria of that issue, a criterion proven once every step that names it is ticked. */
