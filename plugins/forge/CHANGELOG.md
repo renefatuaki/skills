@@ -1,5 +1,16 @@
 # forge
 
+## 1.19.0
+
+### Minor Changes
+
+- 578d10f: The Ticket playbook delegates and reviews only where it pays off, after Anthropic's guidance of December 2026 for current models, which names mandatory delegation and a second review round as cost without a gain in accuracy. The session builds a criterion that runs alone itself. Only criteria that run side by side go to a subagent in its own worktree. interrogate still reviews every ticket, and the second reviewer that checked the fixed findings again is gone, because the test of each fix and the pre-commit hook prove it. The session decides on follow-up work a subagent reported, and a fresh judge takes only work the session noted itself or a list of more than five pieces. `trim-edge-cases` decides a short list of foreign code itself and starts its judge when the session wrote the code or the list holds more than ten cases.
+
+### Patch Changes
+
+- 599b480: `clean-code` drops what a current model does unprompted, which is the casing of names, nouns for data and verbs for functions, the plain guard examples of the five language guides and the textbook definitions of three SOLID principles. Every rule that settles a choice of style or records a pitfall stays.
+- 0e26954: The `commit` skill stages each group as a patch in its last step too, where it said `git add`, which could sweep unstaged hunks of a file into the commit. The `issue` and `pull-request` skills write a tight text in one go and no longer reread the draft for a cut pass. Rules stated twice in one file stand once, in `issue`, `pull-request-review`, `commit`, `clipboard`, `code-comments` and `project-docs`. The `release` skill says why no pull request opens under the user's login. The engineering skill finds a skill's file by its folder, in place of a table that had fallen behind the folders.
+
 ## 1.18.0
 
 ### Minor Changes
