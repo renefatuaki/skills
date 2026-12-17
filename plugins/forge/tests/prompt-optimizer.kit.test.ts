@@ -268,6 +268,27 @@ test('the trigger cancels a running optimization and keeps the draft', async ($,
   await ui.unmount();
 });
 
+test('a running optimization adds no line to the desktop row', async ($, on) => {
+  const { reply, release } = heldReply();
+  const { world, clock } = standInForEngine(on, () => reply);
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' });
+
+  await typeDraft($, world, 'fix bug');
+
+  const pressed = ui.press({ key: 'trigger' });
+
+  await clock.settle();
+
+  expect((await ui.find({ key: 'trigger' }))?.props.label).toBe('■');
+  expect(await ui.find({ type: 'Progress' })).toBeUndefined();
+  expect(await ui.find({ type: 'Text' })).toBeUndefined();
+
+  release(answered('Fix the failing login test.'));
+  await pressed;
+
+  await ui.unmount();
+});
+
 test('the trigger on the rewritten draft restores the original', async ($, on) => {
   const { world } = standInForEngine(on, () =>
     answered('Fix the failing login test.'),
