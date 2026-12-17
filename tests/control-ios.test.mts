@@ -60,7 +60,7 @@ const CORE = `${ENGINEERING}/references/core.md`;
 const SHIPPING_UI = '- Shipping UI / IDE / CLI →';
 
 const SWIFTUI_RULE =
-  'Every change to a SwiftUI view runs the `control-ios` skill as well, for its screenshots in light and dark mode.';
+  'Every change to a SwiftUI view in an iOS target runs the `control-ios` skill as well, for its screenshots in light and dark mode.';
 
 const SCREENSHOT_REPLY =
   'A reply about a change to a view names the path of each screenshot of it that you took and read, or says in its first line that the change was not seen and why.';
@@ -118,7 +118,7 @@ const CASES: { name: string; failures: () => string[] }[] = [
     },
   },
   {
-    name: 'Given an iOS UI change, when the agent reaches the "Shipping UI" trigger of references/core.md, then it routes to control-ios, and the Ticket and Feature playbooks run control-ios for every change to a SwiftUI view',
+    name: 'Given an iOS UI change, when the agent reaches the "Shipping UI" trigger of references/core.md, then it routes to control-ios, and the Ticket and Feature playbooks run control-ios for every change to a SwiftUI view in an iOS target, which leaves out a macOS view the simulator cannot build',
     failures: () => {
       const trigger = read(CORE)
         .split('\n')
