@@ -52,6 +52,7 @@ type PullRequestNode = {
   url: string;
   headRefName: string;
   headRefOid: string;
+  baseRefName: string;
   body: string;
 };
 
@@ -66,8 +67,8 @@ type Repository = {
   github: string;
   defaultBranch: string;
   merged: PullRequestNode[];
-  /** The open pull requests, by their base as `gh pr list --json baseRefName` prints them. */
-  open: { baseRefName: string }[];
+  /** The open pull requests as `gh pr list --json baseRefName,headRefName` prints them. */
+  open: { baseRefName: string; headRefName: string }[];
   openIssues: number[];
 };
 
@@ -348,7 +349,7 @@ const CASES: {
         pullRequest(app, { number: 11, branch: layer, head, body: 'Refs #10' }),
       );
 
-      app.open.push({ baseRefName: layer });
+      app.open.push({ baseRefName: layer, headRefName: 'feat/10-scan' });
       app.openIssues.push(10);
 
       const before = git(app.path, 'rev-parse', 'dev');
@@ -367,6 +368,176 @@ const CASES: {
               ...clean(app),
               branches: ['dev', 'main', layer],
               originBranches: ['dev', 'main', layer],
+            },
+          ],
+        ]),
+      };
+    },
+  },
+  {
+    name: 'Given a merged stack whose middle layer the search of merged pull requests misses, when the cleanup runs, then it removes every stack/… layer locally and on GitHub',
+    build: caseFolder => {
+      const app = createRepository(caseFolder, 'app');
+      const ticket = join(caseFolder, 'workspace', 'app-3');
+      const top = 'feat/3-plus-only';
+      const layers = [`stack/${top}/1`, `stack/${top}/2`];
+
+      git(app.path, 'worktree', 'add', '-q', '-b', top, ticket, 'dev');
+
+      const heads = pushStack(ticket, top, layers, 27);
+
+      squashMerge(app, top);
+      app.merged.push(
+        pullRequest(app, {
+          number: 29,
+          branch: top,
+          head: heads[2],
+          body: 'Closes #3',
+        }),
+        pullRequest(app, {
+          number: 27,
+          branch: layers[0],
+          head: heads[0],
+          body: 'Refs #3',
+        }),
+      );
+
+      const before = git(app.path, 'rev-parse', 'dev');
+
+      return {
+        cwd: app.path,
+        report: report({
+          path: app.path,
+          pullRequests: [
+            {
+              ...removedEverywhere(app, 29, top, ticket),
+              removed: [
+                { kind: 'worktree', name: ticket },
+                { kind: 'branch', name: top },
+                { kind: 'remote branch', name: top },
+                { kind: 'branch', name: layers[1] },
+                { kind: 'remote branch', name: layers[1] },
+              ],
+            },
+            {
+              ...pullRequestReport(app, 27, layers[0]),
+              removed: [
+                { kind: 'branch', name: layers[0] },
+                { kind: 'remote branch', name: layers[0] },
+              ],
+            },
+          ],
+          fastForward: fastForwarded(app, before),
+        }),
+        snapshots: new Map([[app, clean(app)]]),
+      };
+    },
+  },
+  {
+    name: 'Given a stack whose top pull request merged into the layer below it while the pull requests of both layers stay open, when the cleanup runs, then both layers stay locally and on GitHub',
+    build: caseFolder => {
+      const app = createRepository(caseFolder, 'app');
+      const top = 'feat/9-x';
+      const layers = [`stack/${top}/1`, `stack/${top}/2`];
+
+      git(app.path, 'switch', '-q', '-c', top, 'dev');
+
+      const heads = pushStack(app.path, top, layers, 1);
+
+      git(app.path, 'switch', '-q', 'dev');
+      squashMerge(app, top, layers[1]);
+      app.merged.push(
+        pullRequest(app, {
+          number: 3,
+          branch: top,
+          head: heads[2],
+          base: layers[1],
+          body: '',
+        }),
+      );
+
+      app.open.push(
+        { baseRefName: 'dev', headRefName: layers[0] },
+        { baseRefName: layers[0], headRefName: layers[1] },
+      );
+
+      return {
+        cwd: app.path,
+        report: report({
+          path: app.path,
+          pullRequests: [
+            {
+              ...pullRequestReport(app, 3, top),
+              removed: [
+                { kind: 'branch', name: top },
+                { kind: 'remote branch', name: top },
+              ],
+            },
+          ],
+          fastForward: 'dev is up to date with origin.',
+        }),
+        snapshots: new Map([
+          [
+            app,
+            {
+              ...clean(app),
+              branches: ['dev', 'main', ...layers],
+              originBranches: ['dev', 'main', ...layers],
+            },
+          ],
+        ]),
+      };
+    },
+  },
+  {
+    name: 'Given a stack merged bottom up with each pull request into the layer below it, so dev holds only the first layer, and a search that lists only the top, when the cleanup runs, then both layers stay locally and on GitHub',
+    build: caseFolder => {
+      const app = createRepository(caseFolder, 'app');
+      const top = 'feat/9-x';
+      const layers = [`stack/${top}/1`, `stack/${top}/2`];
+
+      git(app.path, 'switch', '-q', '-c', top, 'dev');
+
+      const heads = pushStack(app.path, top, layers, 1);
+
+      git(app.path, 'switch', '-q', 'dev');
+      squashMerge(app, layers[0]);
+      squashMerge(app, layers[1], layers[0]);
+      squashMerge(app, top, layers[1]);
+      app.merged.push(
+        pullRequest(app, {
+          number: 3,
+          branch: top,
+          head: heads[2],
+          base: layers[1],
+          body: '',
+        }),
+      );
+
+      const before = git(app.path, 'rev-parse', 'dev');
+
+      return {
+        cwd: app.path,
+        report: report({
+          path: app.path,
+          pullRequests: [
+            {
+              ...pullRequestReport(app, 3, top),
+              removed: [
+                { kind: 'branch', name: top },
+                { kind: 'remote branch', name: top },
+              ],
+            },
+          ],
+          fastForward: fastForwarded(app, before),
+        }),
+        snapshots: new Map([
+          [
+            app,
+            {
+              ...clean(app),
+              branches: ['dev', 'main', ...layers],
+              originBranches: ['dev', 'main', ...layers],
             },
           ],
         ]),
@@ -647,12 +818,43 @@ function mergeTicket(
   repository.merged.push(pullRequest(repository, { ...ticket, head }));
 }
 
-function squashMerge(repository: Repository, branch: string): void {
+/** Commits one file per layer of the stack in the worktree of its top, bottom first, gives each layer below the top its branch and pushes every branch with the ref of its pull request, numbered up from the first. */
+function pushStack(
+  worktree: string,
+  top: string,
+  layers: readonly string[],
+  firstNumber: number,
+): string[] {
+  return [...layers, top].map((branch, index) => {
+    const head = commitFile(worktree, `layer-${index + 1}.txt`);
+
+    if (branch !== top) {
+      git(worktree, 'branch', branch, head);
+    }
+
+    git(
+      worktree,
+      'push',
+      '-q',
+      'origin',
+      `${branch}:refs/heads/${branch}`,
+      `${branch}:refs/pull/${firstNumber + index}/head`,
+    );
+
+    return head;
+  });
+}
+
+function squashMerge(
+  repository: Repository,
+  branch: string,
+  base = 'dev',
+): void {
   git(repository.github, 'fetch', '-q', 'origin');
-  git(repository.github, 'reset', '-q', '--hard', 'origin/dev');
+  git(repository.github, 'reset', '-q', '--hard', `origin/${base}`);
   git(repository.github, 'merge', '-q', '--squash', `origin/${branch}`);
   git(repository.github, 'commit', '-q', '-m', `Merge ${branch}`);
-  git(repository.github, 'push', '-q', 'origin', 'HEAD:dev');
+  git(repository.github, 'push', '-q', 'origin', `HEAD:${base}`);
 }
 
 /** Writes the file and commits everything in the worktree, returning the new commit. */
@@ -670,14 +872,22 @@ function pullRequest(
     number,
     branch,
     head,
+    base = 'dev',
     body,
-  }: { number: number; branch: string; head: string; body: string },
+  }: {
+    number: number;
+    branch: string;
+    head: string;
+    base?: string;
+    body: string;
+  },
 ): PullRequestNode {
   return {
     number,
     url: `https://github.com/${repository.nameWithOwner}/pull/${number}`,
     headRefName: branch,
     headRefOid: head,
+    baseRefName: base,
     body,
   };
 }

@@ -117,7 +117,7 @@ If you run several agents against one repository on one computer, they will figh
 /engineering new task. branch off <base> in a fresh worktree, then port the parser change there.
 ```
 
-Each task in its own branch and worktree means no agent stomps another's files. Worktrees cost disk and machine resources, so a laptop runs only a handful at once. The [Ticket playbook](../../plugins/forge/skills/workflow/engineering/playbooks/ticket.md) already works in its own worktree, so mostly you only say this when a specific base or location matters.
+Each task in its own branch and worktree means no agent stomps another's files. Worktrees cost disk and machine resources, so a laptop runs only a handful at once. A build writes its output into the worktree it builds, Xcode into `<worktree>/DerivedData`, so removing the worktree frees it. When the repository's `.gitignore` misses that folder, the agent adds it to the local `.git/info/exclude`, so the worktree stays clean. An agent starts no build with less than 20 GB of free disk and reports the shortage instead. The [Ticket playbook](../../plugins/forge/skills/workflow/engineering/playbooks/ticket.md) already works in its own worktree, so mostly you only say this when a specific base or location matters.
 
 Worktrees accumulate. When disk gets tight, ask:
 
@@ -125,7 +125,7 @@ Worktrees accumulate. When disk gets tight, ask:
 /engineering what's eating my disk? prune the worktrees that are safe to prune.
 ```
 
-The [Worktree cleanup playbook](../../plugins/forge/skills/workflow/engineering/playbooks/worktree-cleanup.md) classifies every worktree by merge state, uncommitted work, and which chats still touch it. It deletes only what that evidence clears and pauses for your call on anything holding uncommitted work. It never runs `rm -rf`. A folder that survives the removal comes to you as one `!` line to paste.
+The [Worktree cleanup playbook](../../plugins/forge/skills/workflow/engineering/playbooks/worktree-cleanup.md) classifies every worktree by merge state, uncommitted work, and which chats still touch it. It deletes only what that evidence clears and pauses for your call on anything holding uncommitted work. It never runs `rm -rf`. Removing a worktree deletes the build output inside it, and a folder that survives the removal comes to you with the error git printed.
 
 ## Leave it running
 

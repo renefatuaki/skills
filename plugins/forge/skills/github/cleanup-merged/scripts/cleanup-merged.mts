@@ -20,8 +20,11 @@ type Repository = {
   readonly nameWithOwner: string;
   /** The default branch and dev, which no run deletes. */
   readonly trunks: ReadonlySet<string>;
-  /** The bases of the open pull requests, which no run deletes either. */
-  readonly openBases: ReadonlySet<string>;
+  /**
+   * The heads and bases of the open pull requests, which no run deletes either, since deleting a head closes its pull request.
+   * @see {@link https://docs.github.com/en/pull-requests/how-tos/commit-changes/managing-branches-within-your-repository.md | Managing branches within your repository}
+   */
+  readonly openBranches: ReadonlySet<string>;
   /** The worktrees, the main checkout first. */
   readonly worktrees: readonly Worktree[];
   /** The tip of each local branch by its name. */
@@ -50,9 +53,20 @@ type MergedPullRequest = {
   readonly branch: string;
   /** The last commit of the pull request. */
   readonly head: string;
+  /** The branch it merged into. */
+  readonly base: string;
   /** In body order, each issue once. */
   readonly issues: readonly IssueReference[];
   readonly criteria: readonly CriterionStep[];
+};
+
+/** A branch a merged pull request left behind, with its tips and whether the pull request holds each. */
+type BranchVerdict = {
+  readonly name: string;
+  readonly tip?: string;
+  readonly remoteTip?: string;
+  readonly isHeld: boolean;
+  readonly isRemoteHeld: boolean;
 };
 
 /** A pull request as `gh pr list --json` prints it. */
@@ -61,6 +75,7 @@ type PullRequestNode = {
   url: string;
   headRefName: string;
   headRefOid: string;
+  baseRefName: string;
   body: string;
 };
 
@@ -164,9 +179,10 @@ function cleanRepository(path: string): RepositoryReport {
     const repository = readRepository(path);
     const pullRequests = readMergedPullRequests(repository);
     const openIssues = readOpenIssues(path, pullRequests);
+    const mergedBranches = new Set(pullRequests.map(pr => pr.branch));
 
     const reports = pullRequests
-      .map(pr => cleanPullRequest(repository, pr, openIssues))
+      .map(pr => cleanPullRequest(repository, pr, openIssues, mergedBranches))
       .filter(report => report !== null);
 
     return {
@@ -179,7 +195,7 @@ function cleanRepository(path: string): RepositoryReport {
   }
 }
 
-/** Drops the records of worktrees whose folder is gone, fetches origin and reads the branches, the worktrees and the bases of the open pull requests. */
+/** Drops the records of worktrees whose folder is gone, fetches origin and reads the branches, the worktrees and the heads and bases of the open pull requests. */
 function readRepository(path: string): Repository {
   git(path, ['worktree', 'prune']);
   git(path, ['fetch', '--prune', '--quiet', 'origin']);
@@ -191,26 +207,29 @@ function readRepository(path: string): Repository {
     );
 
   // https://cli.github.com/manual/gh_pr_list
-  const openPullRequests: { baseRefName: string }[] = JSON.parse(
-    gh(path, [
-      'pr',
-      'list',
-      '--repo',
-      view.nameWithOwner,
-      '--state',
-      'open',
-      '--limit',
-      String(OPEN_LIMIT),
-      '--json',
-      'baseRefName',
-    ]),
-  );
+  const openPullRequests: { baseRefName: string; headRefName: string }[] =
+    JSON.parse(
+      gh(path, [
+        'pr',
+        'list',
+        '--repo',
+        view.nameWithOwner,
+        '--state',
+        'open',
+        '--limit',
+        String(OPEN_LIMIT),
+        '--json',
+        'baseRefName,headRefName',
+      ]),
+    );
 
   return {
     path,
     nameWithOwner: view.nameWithOwner,
     trunks: new Set([view.defaultBranchRef.name, 'dev']),
-    openBases: new Set(openPullRequests.map(pr => pr.baseRefName)),
+    openBranches: new Set(
+      openPullRequests.flatMap(pr => [pr.baseRefName, pr.headRefName]),
+    ),
     worktrees: readWorktrees(path),
     branches: readBranches(path, 'refs/heads/'),
     remoteBranches: readBranches(path, 'refs/remotes/origin/'),
@@ -273,7 +292,7 @@ function readMergedPullRequests(repository: Repository): MergedPullRequest[] {
       '--limit',
       String(MERGED_LIMIT),
       '--json',
-      'number,url,headRefName,headRefOid,body',
+      'number,url,headRefName,headRefOid,baseRefName,body',
     ]),
   );
 
@@ -285,6 +304,7 @@ function readMergedPullRequests(repository: Repository): MergedPullRequest[] {
       url: node.url,
       branch: node.headRefName,
       head: node.headRefOid,
+      base: node.baseRefName,
       issues: parseIssueReferences(body, repository.nameWithOwner),
       criteria: parseCriterionSteps(body),
     };
@@ -354,19 +374,26 @@ function readOpenIssues(
   return new Set(urls);
 }
 
-/** Removes what the merged pull request left behind and reports it with its open issues, null when it left nothing. */
+/** Removes what the merged pull request left behind, the layers below it in a stack included, and reports it with its open issues, null when it left nothing. */
 function cleanPullRequest(
   repository: Repository,
   pr: MergedPullRequest,
   openIssues: ReadonlySet<string>,
+  mergedBranches: ReadonlySet<string>,
 ): PullRequestReport | null {
-  const isProtected =
-    repository.trunks.has(pr.branch) || repository.openBases.has(pr.branch);
-
-  const tip = isProtected ? undefined : repository.branches.get(pr.branch);
-  const remoteTip = isProtected
-    ? undefined
-    : repository.remoteBranches.get(pr.branch);
+  const branches = [pr.branch, ...stackLayers(repository, pr, mergedBranches)]
+    .filter(
+      branch =>
+        !repository.trunks.has(branch) && !repository.openBranches.has(branch),
+    )
+    .map(branch => ({
+      name: branch,
+      tip: repository.branches.get(branch),
+      remoteTip: repository.remoteBranches.get(branch),
+    }))
+    .filter(
+      branch => branch.tip !== undefined || branch.remoteTip !== undefined,
+    );
 
   const openReferences = pr.issues.filter(issue =>
     openIssues.has(issueUrl(issue)),
@@ -374,36 +401,25 @@ function cleanPullRequest(
 
   const closes = openReferences.filter(issue => issue.closes);
 
-  if (tip === undefined && remoteTip === undefined && closes.length === 0) {
+  if (branches.length === 0 && closes.length === 0) {
     return null;
   }
 
-  // 1. Compare both tips with the pull request before anything goes, so a failed read removes nothing.
-  const isBranchHeld =
-    tip !== undefined && isHeldByPullRequest(repository, pr, tip);
+  // 1. Compare every tip with the pull request before anything goes, so a failed read removes nothing.
+  const verdicts: BranchVerdict[] = branches.map(branch => ({
+    ...branch,
+    isHeld:
+      branch.tip !== undefined &&
+      isHeldByPullRequest(repository, pr, branch.tip),
+    isRemoteHeld:
+      branch.remoteTip !== undefined &&
+      isHeldByPullRequest(repository, pr, branch.remoteTip),
+  }));
 
-  const isRemoteBranchHeld =
-    remoteTip !== undefined && isHeldByPullRequest(repository, pr, remoteTip);
-
-  const leftovers: Leftover[] = [];
-
-  // 2. Remove the local branch with its worktree, or keep both when the branch holds more than the pull request.
-  if (isBranchHeld) {
-    leftovers.push(...removeBranch(repository, pr.branch));
-  } else if (tip !== undefined) {
-    leftovers.push(...keepBranch(repository, pr.branch));
-  }
-
-  // 3. Remove the branch on GitHub the same way.
-  if (isRemoteBranchHeld) {
-    leftovers.push(removeRemoteBranch(repository, pr.branch));
-  } else if (remoteTip !== undefined) {
-    leftovers.push({
-      kind: 'remote branch',
-      name: pr.branch,
-      keptBecause: KEPT_FOR_COMMITS,
-    });
-  }
+  // 2. Remove or keep each branch, locally with its worktree and on GitHub.
+  const leftovers = verdicts.flatMap(verdict =>
+    cleanBranch(repository, verdict),
+  );
 
   return {
     number: pr.number,
@@ -414,6 +430,53 @@ function cleanPullRequest(
     closes: closes.map(issue => issueToClose(pr, issue)),
     refers: openReferences.filter(issue => !issue.closes).map(issueUrl),
   };
+}
+
+/** Finds the layers `stack/<branch>/<k>` below the branch of a pull request merged into a trunk, locally or on GitHub, without those the run cleans as a merged pull request of their own, and none for one merged elsewhere, since its work then waits outside the trunks. */
+function stackLayers(
+  repository: Repository,
+  pr: MergedPullRequest,
+  mergedBranches: ReadonlySet<string>,
+): string[] {
+  if (!repository.trunks.has(pr.base)) {
+    return [];
+  }
+
+  const layer = new RegExp(`^stack/${RegExp.escape(pr.branch)}/\\d+$`);
+  const names = new Set([
+    ...repository.branches.keys(),
+    ...repository.remoteBranches.keys(),
+  ]);
+
+  return [...names]
+    .filter(name => layer.test(name) && !mergedBranches.has(name))
+    .sort();
+}
+
+/** Removes the local branch with its worktree and the branch on GitHub that the pull request holds, and keeps each that holds more. */
+function cleanBranch(
+  repository: Repository,
+  verdict: BranchVerdict,
+): Leftover[] {
+  const leftovers: Leftover[] = [];
+
+  if (verdict.isHeld) {
+    leftovers.push(...removeBranch(repository, verdict.name));
+  } else if (verdict.tip !== undefined) {
+    leftovers.push(...keepBranch(repository, verdict.name));
+  }
+
+  if (verdict.isRemoteHeld) {
+    leftovers.push(removeRemoteBranch(repository, verdict.name));
+  } else if (verdict.remoteTip !== undefined) {
+    leftovers.push({
+      kind: 'remote branch',
+      name: verdict.name,
+      keptBecause: KEPT_FOR_COMMITS,
+    });
+  }
+
+  return leftovers;
 }
 
 /** Pairs the issue with the criteria of the test plan when the pull request closes it first, since its steps name the criteria of that issue, a criterion proven once every step that names it is ticked. */

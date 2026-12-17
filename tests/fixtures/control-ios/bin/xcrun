@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+
+// Stands in for `xcrun simctl`, logs each call to CONTROL_IOS_LOG, prints a new UDID on create and writes a screenshot only into a folder that exists, as simctl does.
+
+const { randomUUID } = require('node:crypto');
+const { appendFileSync, existsSync, writeFileSync } = require('node:fs');
+const { dirname } = require('node:path');
+
+const args = process.argv.slice(2);
+
+appendFileSync(process.env.CONTROL_IOS_LOG, `${JSON.stringify(['xcrun', ...args])}\n`);
+
+if (args[1] === 'create') {
+  console.error("No runtime specified, using 'iOS 27.2'");
+  console.log(randomUUID().toUpperCase());
+}
+
+if (args[1] === 'io' && args[3] === 'screenshot') {
+  if (!existsSync(dirname(args[4]))) {
+    console.error(`Error creating the image: ${args[4]}: No such file or directory`);
+    process.exit(4);
+  }
+
+  writeFileSync(args[4], '');
+}
