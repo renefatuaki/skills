@@ -8,7 +8,7 @@ Cleans up after the merged pull requests, then shows what is still open as one s
 
 ## Steps
 
-1. **Clean up first.** Run the `cleanup-merged` skill. It closes the issues of the pull requests merged into `dev`, sets them to Done and removes their worktrees and branches. Leave out its reply. What it reports as still open becomes points of the list, marked as step 3 marks them.
+1. **Clean up first.** Call the Skill tool with `forge:cleanup-merged` on every run, also when nothing looks merged, and never read its files by path. It closes the issues of the pull requests merged into `dev`, sets them to Done and removes their worktrees and branches. Leave out its reply. What it reports as still open becomes points of the list, marked as step 3 marks them.
 2. **Run the script.** Run [scripts/next-steps.mts](scripts/next-steps.mts) with Node 24 or newer, which runs TypeScript directly. In a git repository it reads that repository. In a directory that is no git repository it reads every git repository one level below it and names the repository in each line. It prints one line per open pull request with its next action and who does it, `(agent)` or `(you)`, in the order of the review-queue skill.
 
    ```sh

@@ -103,7 +103,7 @@ Plain words load it too, such as "räum auf", "ist gemergt" or "clean up". GitHu
 
 1. It ticks the criteria that ticked steps of the PR's test plan prove, closes the issue and sets it to Done on the board.
 2. It closes an epic once its last sub-issue is closed.
-3. It removes the worktree of the PR's branch, the local branch and the branch on GitHub. For the top layer of a stack it also removes the `stack/<branch>/<k>` layers below it.
+3. It removes the worktree of the PR's branch, the local branch and the branch on GitHub. For the top layer of a stack that merged into `dev` or the default branch it also removes the `stack/<branch>/<k>` layers below it.
 4. It fast-forwards the main checkout when it is on `dev` or the default branch.
 
 A worktree with uncommitted changes to tracked files and a branch with commits the PR does not hold stay, and the reply says why, together with the issues the PR only refers to. Removing a worktree deletes the build output inside it. When a folder outlives its worktree on files git cannot delete, the reply names it with the error git printed.

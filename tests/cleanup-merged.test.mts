@@ -52,6 +52,7 @@ type PullRequestNode = {
   url: string;
   headRefName: string;
   headRefOid: string;
+  baseRefName: string;
   body: string;
 };
 
@@ -446,7 +447,13 @@ const CASES: {
       git(app.path, 'switch', '-q', 'dev');
       squashMerge(app, top, layers[1]);
       app.merged.push(
-        pullRequest(app, { number: 3, branch: top, head: heads[2], body: '' }),
+        pullRequest(app, {
+          number: 3,
+          branch: top,
+          head: heads[2],
+          base: layers[1],
+          body: '',
+        }),
       );
 
       app.open.push(
@@ -468,6 +475,61 @@ const CASES: {
             },
           ],
           fastForward: 'dev is up to date with origin.',
+        }),
+        snapshots: new Map([
+          [
+            app,
+            {
+              ...clean(app),
+              branches: ['dev', 'main', ...layers],
+              originBranches: ['dev', 'main', ...layers],
+            },
+          ],
+        ]),
+      };
+    },
+  },
+  {
+    name: 'Given a stack merged bottom up with each pull request into the layer below it, so dev holds only the first layer, and a search that lists only the top, when the cleanup runs, then both layers stay locally and on GitHub',
+    build: caseFolder => {
+      const app = createRepository(caseFolder, 'app');
+      const top = 'feat/9-x';
+      const layers = [`stack/${top}/1`, `stack/${top}/2`];
+
+      git(app.path, 'switch', '-q', '-c', top, 'dev');
+
+      const heads = pushStack(app.path, top, layers, 1);
+
+      git(app.path, 'switch', '-q', 'dev');
+      squashMerge(app, layers[0]);
+      squashMerge(app, layers[1], layers[0]);
+      squashMerge(app, top, layers[1]);
+      app.merged.push(
+        pullRequest(app, {
+          number: 3,
+          branch: top,
+          head: heads[2],
+          base: layers[1],
+          body: '',
+        }),
+      );
+
+      const before = git(app.path, 'rev-parse', 'dev');
+
+      return {
+        cwd: app.path,
+        report: report({
+          path: app.path,
+          pullRequests: [
+            {
+              ...pullRequestReport(app, 3, top),
+              removed: [
+                { kind: 'branch', name: top },
+                { kind: 'remote branch', name: top },
+              ],
+            },
+          ],
+          fastForward: fastForwarded(app, before),
         }),
         snapshots: new Map([
           [
@@ -810,14 +872,22 @@ function pullRequest(
     number,
     branch,
     head,
+    base = 'dev',
     body,
-  }: { number: number; branch: string; head: string; body: string },
+  }: {
+    number: number;
+    branch: string;
+    head: string;
+    base?: string;
+    body: string;
+  },
 ): PullRequestNode {
   return {
     number,
     url: `https://github.com/${repository.nameWithOwner}/pull/${number}`,
     headRefName: branch,
     headRefOid: head,
+    baseRefName: base,
     body,
   };
 }
