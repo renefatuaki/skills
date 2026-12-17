@@ -40,9 +40,9 @@ const LOCAL_EXCLUDE = '`$(git rev-parse --git-common-dir)/info/exclude`';
 /** Matches the ignore check run in the worktree itself or through `git -C <worktree>`. */
 const ANY_IGNORE_CHECK = /`git (-C \S+ )?check-ignore -q /;
 
-/** Matches the local exclude file read in the worktree itself or through `git -C <worktree>`. */
+/** Matches the local exclude file read in the worktree itself or through `git -C <worktree>` as an absolute path. */
 const ANY_LOCAL_EXCLUDE =
-  /`\$\(git (-C \S+ )?rev-parse --git-common-dir\)\/info\/exclude`/;
+  /`\$\(git (-C \S+ rev-parse --path-format=absolute|rev-parse) --git-common-dir\)\/info\/exclude`/;
 
 const DISK_CHECK = 'Before a build, run `df -h ';
 

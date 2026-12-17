@@ -28,7 +28,7 @@ xcrun simctl status_bar <udid> override --time 9:41
 
 Reuse the scheme and the launch arguments the project already has, in its `.claude/skills/verify-<app>/` or its UI tests, on your own device.
 
-A build writes its output only into the worktree it builds, Xcode into `<worktree>/DerivedData` with `-derivedDataPath`. When `git -C <worktree> check-ignore -q DerivedData` fails, append the line `/DerivedData` to `$(git -C <worktree> rev-parse --git-common-dir)/info/exclude`, which every worktree of the repository reads, so the worktree stays clean and no tracked file changes. Before a build, run `df -h <worktree>`. `<project>` is the path of the `.xcodeproj` in the worktree, or pass `-workspace` with its `.xcworkspace` when the app has one, because each Bash call starts outside the worktree. With less than 20 GB free under `Avail`, do not start the build and report the shortage instead.
+A build writes its output only into the worktree it builds, Xcode into `<worktree>/DerivedData` with `-derivedDataPath`. When `git -C <worktree> check-ignore -q DerivedData` fails, append the line `/DerivedData` to `$(git -C <worktree> rev-parse --path-format=absolute --git-common-dir)/info/exclude`, which every worktree of the repository reads, so the worktree stays clean and no tracked file changes. Before a build, run `df -h <worktree>`. `<project>` is the path of the `.xcodeproj` in the worktree, or pass `-workspace` with its `.xcworkspace` when the app has one, because each Bash call starts outside the worktree. With less than 20 GB free under `Avail`, do not start the build and report the shortage instead.
 
 ```sh
 xcodebuild build \

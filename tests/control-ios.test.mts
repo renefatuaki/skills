@@ -72,6 +72,10 @@ const OWN_DEVICE = [
   'xcrun simctl delete <udid>',
 ];
 
+/** Captures the local exclude file of the worktree as the skill names it, read through `git -C <worktree>`. */
+const LOCAL_EXCLUDE =
+  /`(\$\(git -C <worktree> rev-parse [^`]*\)\/info\/exclude)`/;
+
 /** Matches a simctl command that targets whichever device is booted, the user's or another agent's among them. */
 const BOOTED_DEVICE = /xcrun simctl \S+ booted\b/;
 
@@ -281,6 +285,49 @@ const CASES: { name: string; failures: () => string[] }[] = [
         ? []
         : [
             `${SKILL} builds without -project in the worktree, so the build depends on the folder the Bash call starts in`,
+          ];
+    },
+  },
+  {
+    name: 'Given a main checkout and a Bash call that starts in another repository, when the agent adds DerivedData to the local exclude file, then the checkout ignores DerivedData',
+    failures: () => {
+      const exclude = LOCAL_EXCLUDE.exec(read(SKILL))?.[1];
+
+      if (exclude === undefined) {
+        return [`${SKILL} names no local exclude file read through git -C`];
+      }
+
+      const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'control-ios-')));
+      const worktree = join(scratch, 'worktree');
+      const elsewhere = join(scratch, 'elsewhere');
+
+      for (const repository of [worktree, elsewhere]) {
+        spawnSync('git', ['init', '-q', repository]);
+      }
+
+      spawnSync(
+        '/bin/sh',
+        [
+          '-c',
+          `echo /DerivedData >> "${exclude.replace('<worktree>', worktree)}"`,
+        ],
+        { cwd: elsewhere },
+      );
+
+      const { status } = spawnSync('git', [
+        '-C',
+        worktree,
+        'check-ignore',
+        '-q',
+        'DerivedData',
+      ]);
+
+      rmSync(scratch, { recursive: true, force: true });
+
+      return status === 0
+        ? []
+        : [
+            `${SKILL} writes the exclude line of a main checkout into the repository the Bash call starts in`,
           ];
     },
   },
