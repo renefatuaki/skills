@@ -11,6 +11,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const ENGINEERING = 'plugins/forge/skills/workflow/engineering';
 
+const VERIFICATION_GENERATOR =
+  'plugins/forge/skills/verification/create-verification-skill/SKILL.md';
+
 const OUTPUT_RULE =
   'A build writes its output only into the worktree it builds';
 
@@ -155,6 +158,7 @@ const CASES: { name: string; failures: () => string[] }[] = [
         `${ENGINEERING}/worker.md`,
         'plugins/forge/skills/github/pull-request/SKILL.md',
         'plugins/forge/skills/github/pull-request-review/SKILL.md',
+        VERIFICATION_GENERATOR,
       ]
         .filter(path => {
           const text = read(path);
@@ -162,6 +166,21 @@ const CASES: { name: string; failures: () => string[] }[] = [
           return !text.includes(DISK_CHECK) || !text.includes(DISK_LIMIT);
         })
         .map(path => `${path} builds without checking for 20 GB of free disk`),
+  },
+  {
+    name: 'Given create-verification-skill writes a verify-<app> skill, when its script builds, then it derives the output folder from git rev-parse --show-toplevel and keeps that folder out of git status',
+    failures: () => {
+      const text = read(VERIFICATION_GENERATOR);
+
+      return [
+        '`git rev-parse --show-toplevel`',
+        '`<toplevel>/DerivedData`',
+        IGNORE_CHECK,
+        LOCAL_EXCLUDE,
+      ]
+        .filter(phrase => !text.includes(phrase))
+        .map(phrase => `${VERIFICATION_GENERATOR} lacks ${phrase}`);
+    },
   },
 ];
 
