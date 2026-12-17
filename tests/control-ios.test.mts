@@ -40,6 +40,19 @@ const SWIFTUI_RULE =
 const SCREENSHOT_REPLY =
   'A reply about a change to a view names the path of each screenshot of it that you took and read, or says in its first line that the change was not seen and why.';
 
+/** Lists the commands that give each agent a device of its own, named after its worktree, from creation to deletion. */
+const OWN_DEVICE = [
+  'device=$(xcrun simctl create "control-ios-$(basename "$(git rev-parse --show-toplevel)")"',
+  'xcrun simctl bootstatus "$device" -b',
+  'xcrun simctl delete "$device"',
+];
+
+/** Matches a simctl command that targets whichever device is booted, the user's or another agent's among them. */
+const BOOTED_DEVICE = /xcrun simctl \S+ booted\b/;
+
+const SUBAGENT_RULE =
+  'A subagent that runs the app gets its own ports, simulator device, `/tmp` subdirectory and test data.';
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given an iOS view change, when an agent runs the control-ios skill under verification/, then it drives the simulator and returns a screenshot of the named screen in light and in dark mode',
@@ -114,6 +127,25 @@ const CASES: { name: string; failures: () => string[] }[] = [
       return replySection.includes(SCREENSHOT_REPLY)
         ? []
         : [`Writing the reply in ${CORE} lacks "${SCREENSHOT_REPLY}"`];
+    },
+  },
+  {
+    name: 'Given agents that run in parallel, when each drives the simulator, then each uses its own simulator device',
+    failures: () => {
+      const text = read(SKILL);
+      const ticket = `${ENGINEERING}/playbooks/ticket.md`;
+
+      return [
+        ...OWN_DEVICE.filter(command => !text.includes(command)).map(
+          command => `${SKILL} lacks ${command}`,
+        ),
+        ...(BOOTED_DEVICE.test(text)
+          ? [`${SKILL} drives the booted device, which another agent may own`]
+          : []),
+        ...(read(ticket).includes(SUBAGENT_RULE)
+          ? []
+          : [`${ticket} lacks "${SUBAGENT_RULE}"`]),
+      ];
     },
   },
 ];
