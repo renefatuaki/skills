@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 
-// Stands in for `xcrun simctl` and logs each call to CONTROL_IOS_LOG.
+// Stands in for `xcrun simctl`, logs each call to CONTROL_IOS_LOG and prints a new UDID on create, as simctl does.
 
+const { randomUUID } = require('node:crypto');
 const { appendFileSync } = require('node:fs');
 
-appendFileSync(
-  process.env.CONTROL_IOS_LOG,
-  `${JSON.stringify(['xcrun', ...process.argv.slice(2)])}\n`,
-);
+const args = process.argv.slice(2);
+
+appendFileSync(process.env.CONTROL_IOS_LOG, `${JSON.stringify(['xcrun', ...args])}\n`);
+
+if (args[1] === 'create') {
+  console.error("No runtime specified, using 'iOS 27.2'");
+  console.log(randomUUID().toUpperCase());
+}
