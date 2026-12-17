@@ -53,6 +53,8 @@ type MergedPullRequest = {
   readonly branch: string;
   /** The last commit of the pull request. */
   readonly head: string;
+  /** The branch it merged into. */
+  readonly base: string;
   /** In body order, each issue once. */
   readonly issues: readonly IssueReference[];
   readonly criteria: readonly CriterionStep[];
@@ -73,6 +75,7 @@ type PullRequestNode = {
   url: string;
   headRefName: string;
   headRefOid: string;
+  baseRefName: string;
   body: string;
 };
 
@@ -289,7 +292,7 @@ function readMergedPullRequests(repository: Repository): MergedPullRequest[] {
       '--limit',
       String(MERGED_LIMIT),
       '--json',
-      'number,url,headRefName,headRefOid,body',
+      'number,url,headRefName,headRefOid,baseRefName,body',
     ]),
   );
 
@@ -301,6 +304,7 @@ function readMergedPullRequests(repository: Repository): MergedPullRequest[] {
       url: node.url,
       branch: node.headRefName,
       head: node.headRefOid,
+      base: node.baseRefName,
       issues: parseIssueReferences(body, repository.nameWithOwner),
       criteria: parseCriterionSteps(body),
     };
@@ -377,10 +381,7 @@ function cleanPullRequest(
   openIssues: ReadonlySet<string>,
   mergedBranches: ReadonlySet<string>,
 ): PullRequestReport | null {
-  const branches = [
-    pr.branch,
-    ...stackLayers(repository, pr.branch, mergedBranches),
-  ]
+  const branches = [pr.branch, ...stackLayers(repository, pr, mergedBranches)]
     .filter(
       branch =>
         !repository.trunks.has(branch) && !repository.openBranches.has(branch),
@@ -431,13 +432,17 @@ function cleanPullRequest(
   };
 }
 
-/** Finds the layers `stack/<branch>/<k>` below the branch, locally or on GitHub, whose commits its pull request holds, without those the run cleans as a merged pull request of their own. */
+/** Finds the layers `stack/<branch>/<k>` below the branch of a pull request merged into a trunk, locally or on GitHub, without those the run cleans as a merged pull request of their own, and none for one merged elsewhere, since its work then waits outside the trunks. */
 function stackLayers(
   repository: Repository,
-  branch: string,
+  pr: MergedPullRequest,
   mergedBranches: ReadonlySet<string>,
 ): string[] {
-  const layer = new RegExp(`^stack/${RegExp.escape(branch)}/\\d+$`);
+  if (!repository.trunks.has(pr.base)) {
+    return [];
+  }
+
+  const layer = new RegExp(`^stack/${RegExp.escape(pr.branch)}/\\d+$`);
   const names = new Set([
     ...repository.branches.keys(),
     ...repository.remoteBranches.keys(),
