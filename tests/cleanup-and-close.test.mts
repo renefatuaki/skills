@@ -43,7 +43,10 @@ const CASES: { name: string; failures: () => string[] }[] = [
     name: 'Given pull requests merged into dev, when next-steps runs, then it closes their issues and sets them to Done before it lists what is open',
     failures: () => {
       const steps = read(NEXT_STEPS).split('## Steps')[1];
-      const cleanup = steps.indexOf('Run the `cleanup-merged` skill');
+      const cleanup = steps.indexOf(
+        'Call the Skill tool with `forge:cleanup-merged` on every run',
+      );
+
       const listing = steps.indexOf('scripts/next-steps.mts');
 
       return cleanup !== -1 && cleanup < listing
