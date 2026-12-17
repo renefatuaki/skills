@@ -5,6 +5,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -35,10 +36,10 @@ const PLAN_INTERACTIVE =
 const PLAN_AUTO = 'An auto run asks nothing and puts the plan in its report.';
 
 const TICKET_BRIEF =
-  'the line budget of step 7 and the base when step 7 wrote a plan';
+  'the line budget and the base SHA of step 7 when step 7 wrote a plan';
 
 const FEATURE_BRIEF =
-  'The brief names the line budget of step 2 when step 2 wrote a plan.';
+  'The brief names the line budget and the base SHA of step 2 when step 2 wrote a plan.';
 
 const BUDGET_STOP =
   'reaches 150 % of the budget, and reports the diff and what is left instead of continuing.';
@@ -56,13 +57,29 @@ const BUDGET_ON_ISSUE =
   'Post the new budget on the issue. An auto run goes to step 13 as Blocked, and its comment proposes that budget.';
 
 const RESUME_BUDGET =
-  "Step 7 keeps a design and a plan the issue's comments already hold, with the newest budget they name,";
+  "Step 7 keeps a design and a plan the issue's comments already hold, with the newest budget and base SHA they name,";
+
+const REBASE_BASE_SHA =
+  'When the issue holds a plan, post `git merge-base HEAD origin/<base>` after the rebase as its new base SHA.';
 
 const NO_RELEASE =
   'For an app that has no release, write no migration or compatibility code for older installs.';
 
 /** Matches the measurement command a playbook names in a code span. */
 const MEASUREMENT = /insertions plus deletions that `([^`]+)` prints/;
+
+/** Matches the command whose output the plan records as its base SHA. */
+const BASE_SHA = /base SHA, the commit that `([^`]+)` prints/;
+
+/** Matches the pathspec a playbook adds for each untracked file that is not part of the change. */
+const OUTSIDE_THE_CHANGE =
+  /one more `([^`]+)` leaves out each other generated file and each untracked file that is not part of the change/;
+
+const SCRATCH_OUTSIDE =
+  'A builder writes its scratch files outside the worktree.';
+
+/** Records the base of a branch as a playbook's plan does, before the change is built. */
+type Plan = (cwd: string, base?: string) => void;
 
 /** Holds every throwaway repository, and an empty global git config so the user's own config never reaches git. */
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'size-budget-')));
@@ -107,6 +124,24 @@ const CASES: { name: string; failures: () => string[] }[] = [
     ],
   },
   {
+    name: 'Given a branch of 40 lines of code and the lockfiles of npm, pnpm, Yarn, Cargo, Terraform and Swift, when the measurement runs, then it counts the 40 lines of code',
+    failures: () =>
+      miscounts([TICKET, FEATURE], 40, () => {
+        const clone = branchOffDev();
+
+        writeLines(clone, 'feature.txt', 40);
+        writeLines(clone, 'pnpm-lock.yaml', 315);
+        writeLines(clone, 'package-lock.json', 100);
+        mkdirSync(join(clone, 'packages', 'app'), { recursive: true });
+        writeLines(clone, 'packages/app/yarn.lock', 50);
+        writeLines(clone, 'Cargo.lock', 25);
+        writeLines(clone, '.terraform.lock.hcl', 30);
+        writeLines(clone, 'Package.resolved', 20);
+
+        return clone;
+      }),
+  },
+  {
     name: 'Given a ticket worktree with a staged change of 10 lines and an untracked file of 20 lines, when the measurement runs, then it counts 30 lines and git status reads as before',
     failures: () =>
       [TICKET, FEATURE].flatMap(path => {
@@ -137,7 +172,10 @@ const CASES: { name: string; failures: () => string[] }[] = [
     name: 'Given a builder stopped at 150 % of the budget, when the operator says go on, then the budget becomes the diff plus what is left, and a resumed Ticket run reads the plan and the newest budget from the issue',
     failures: () => [
       ...missing([TICKET, FEATURE], [GO_ON]),
-      ...missing([TICKET], [PLAN_ON_ISSUE, BUDGET_ON_ISSUE, RESUME_BUDGET]),
+      ...missing(
+        [TICKET],
+        [PLAN_ON_ISSUE, BUDGET_ON_ISSUE, RESUME_BUDGET, REBASE_BASE_SHA],
+      ),
     ],
   },
   {
@@ -147,9 +185,10 @@ const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given a branch of 40 lines and 500 lines that land on its base after it branched off, when the measurement runs, then it counts the 40 lines of the branch',
     failures: () =>
-      miscounts([TICKET, FEATURE], 40, () => {
+      miscounts([TICKET, FEATURE], 40, plan => {
         const clone = branchOffDev();
 
+        plan(clone);
         landOnDev(clone, 'other.txt', 500);
         writeLines(clone, 'feature.txt', 40);
 
@@ -175,6 +214,70 @@ const CASES: { name: string; failures: () => string[] }[] = [
       }),
     ],
   },
+  {
+    name: 'Given a ticket stacked on a base branch of 50 lines, when the base merges into dev and its branch is pruned before the ticket measures its 100 lines, then the measurement counts the 100 lines',
+    failures: () =>
+      miscounts([TICKET, FEATURE], 100, plan => {
+        const clone = branchOffDev();
+
+        writeLines(clone, 'base.txt', 50);
+        git(clone, 'add', '.');
+        git(clone, 'commit', '--quiet', '--message', 'feat: base');
+        git(clone, 'push', '--quiet', 'origin', 'HEAD:feat/0-base');
+        git(clone, 'fetch', '--quiet', 'origin');
+        git(
+          clone,
+          'switch',
+          '--quiet',
+          '--create',
+          'feat/2-x',
+          'origin/feat/0-base',
+        );
+
+        plan(clone, 'feat/0-base');
+        writeLines(clone, 'feature.txt', 100);
+        squashIntoDevAndPrune(clone, 'feat/0-base');
+
+        return clone;
+      }),
+  },
+  {
+    name: 'Given a branch with a new file of 20 lines and an untracked file of 30 lines that is not part of the change, when the measurement runs with the pathspec the playbooks name for it, then it counts the 20 lines and builders keep scratch files outside the worktree',
+    failures: () => [
+      ...missing([TICKET, FEATURE], [SCRATCH_OUTSIDE]),
+      ...[TICKET, FEATURE].flatMap(path => {
+        const pathspec = OUTSIDE_THE_CHANGE.exec(read(path))?.[1] ?? '';
+
+        return miscounts(
+          [path],
+          20,
+          () => {
+            const clone = branchOffDev();
+
+            writeLines(clone, 'criterion.txt', 20);
+            writeLines(clone, 'scratch-repro.sh', 30);
+
+            return clone;
+          },
+          pathspec.replace('<path>', 'scratch-repro.sh'),
+        );
+      }),
+    ],
+  },
+  {
+    name: 'Given a main checkout with 30 new lines at its top, 10 in a subfolder and a lockfile at its top, when the measurement runs from the subfolder, then it counts the 40 lines',
+    failures: () =>
+      miscounts([TICKET, FEATURE], 40, () => {
+        const clone = branchOffDev();
+
+        mkdirSync(join(clone, 'sub'));
+        writeLines(clone, 'feature.txt', 30);
+        writeLines(clone, 'sub/feature.txt', 10);
+        writeLines(clone, 'pnpm-lock.yaml', 25);
+
+        return join(clone, 'sub');
+      }),
+  },
 ];
 
 function read(path: string): string {
@@ -191,20 +294,48 @@ function missing(paths: string[], phrases: string[]): string[] {
   });
 }
 
-/** Runs the measurement command of each playbook in a repository of its own and names each playbook whose count differs from the expected lines. */
+/** Runs the base SHA and measurement commands of each playbook in a repository of its own and names each playbook whose count differs from the expected lines. */
 function miscounts(
   paths: string[],
   expected: number,
-  repository: () => string,
+  repository: (plan: Plan) => string,
+  extraPathspec = '',
 ): string[] {
   return paths.flatMap(path => {
-    const command = MEASUREMENT.exec(read(path))?.[1];
+    const text = read(path);
+    const command = MEASUREMENT.exec(text)?.[1];
 
     if (command === undefined) {
       return [`${path} names no measurement command`];
     }
 
-    const { status, stdout, stderr } = runMeasurement(repository(), command);
+    const recorded = { base: '', sha: '', error: '' };
+
+    const plan: Plan = (cwd, base = 'dev') => {
+      const baseCommand = BASE_SHA.exec(text)?.[1] ?? 'true';
+      const run = shell(cwd, baseCommand.replaceAll('<base>', base));
+
+      recorded.base = base;
+      recorded.sha = run.stdout.trim();
+      recorded.error = run.status === 0 ? '' : run.stderr.trim();
+    };
+
+    const cwd = repository(plan);
+
+    if (recorded.base === '') {
+      plan(cwd);
+    }
+
+    if (recorded.error !== '') {
+      return [`${path} base SHA command fails: ${recorded.error}`];
+    }
+
+    const { status, stdout, stderr } = shell(
+      cwd,
+      `${command} ${extraPathspec}`
+        .replaceAll('<base>', recorded.base)
+        .replaceAll('<sha>', recorded.sha),
+    );
 
     if (status !== 0) {
       return [`${path} measurement exits ${status}: ${stderr.trim()}`];
@@ -218,8 +349,8 @@ function miscounts(
   });
 }
 
-function runMeasurement(cwd: string, command: string) {
-  return spawnSync('/bin/sh', ['-c', command.replaceAll('<base>', 'dev')], {
+function shell(cwd: string, command: string) {
+  return spawnSync('/bin/sh', ['-c', command], {
     cwd,
     encoding: 'utf8',
     env: GIT_ENV,
@@ -262,6 +393,17 @@ function landOnDev(clone: string, file: string, count: number): void {
   git(other, 'commit', '--quiet', '--message', 'other');
   git(other, 'push', '--quiet', 'origin', 'HEAD:dev');
   git(clone, 'fetch', '--quiet', 'origin');
+}
+
+/** Squashes a base branch into `origin/dev`, deletes it on the origin and prunes it, as when its pull request merges. */
+function squashIntoDevAndPrune(clone: string, base: string): void {
+  const other = mkdtempSync(join(scratch, 'merge-'));
+
+  git(clone, 'worktree', 'add', '--quiet', '--detach', other, 'origin/dev');
+  git(other, 'merge', '--quiet', '--squash', `origin/${base}`);
+  git(other, 'commit', '--quiet', '--message', `${base} (#1)`);
+  git(other, 'push', '--quiet', 'origin', 'HEAD:dev', `:${base}`);
+  git(clone, 'fetch', '--quiet', '--prune', 'origin');
 }
 
 function writeLines(folder: string, file: string, count: number): void {
