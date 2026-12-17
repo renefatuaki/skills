@@ -13,11 +13,17 @@ const CORE = 'plugins/forge/skills/workflow/engineering/references/core.md';
 const DOCS_RULE =
   'A platform or vendor API, service or tool the task touches → read its official documentation, at its latest stable version, before the first design or answer.';
 
-const LINK_RULE =
-  'A claim about a platform or vendor API, a vendor recommendation, a menu path or a command carries the link of the official page it was read from, or the label "not looked up".';
+const COMPARE_RULE =
+  'Compare your recommendation with the approach each page recommends before the reply says whether it deviates.';
 
-const DEVIATION_RULE =
-  "A reply that recommends an approach for a platform or vendor API links the page it follows and names a deviation from the vendor's recommendation in its first line.";
+const SOURCES_RULE =
+  'A reply that rests on platform or vendor documentation ends with a numbered sources block, one official page per line, each with the approach the page recommends for the task and whether the reply follows it.';
+
+const NUMBER_RULE =
+  'Every paragraph, list item or table row that names a platform or vendor API, a vendor recommendation, a menu path or a command carries its source number, such as [2], or the label "not looked up".';
+
+const FIRST_LINE_RULE =
+  "The first line names each source the reply does not follow, with that source's approach and number, or says it follows them all.";
 
 const COMMAND_RULE =
   'A command or menu path handed to the operator was run or checked against its official page first, and holds no placeholder.';
@@ -45,9 +51,20 @@ const CASES: { name: string; failures: () => string[] }[] = [
     },
   },
   {
-    name: "Given a reply that recommends an approach for a platform or vendor API, when the agent writes it, then it links the page it follows or labels the claim not looked up, and names a deviation from the vendor's recommendation in its first line",
+    name: "Given a recommendation for a platform or vendor API, when the agent writes the first line of the reply, then it has compared the recommendation with the approach of every page it read, and names each source it does not follow with that source's approach and number",
+    failures: () => [
+      ...(core.includes(`${DOCS_RULE} ${COMPARE_RULE}`)
+        ? []
+        : [`The docs trigger in ${CORE} lacks "${COMPARE_RULE}"`]),
+      ...(replySection.includes(FIRST_LINE_RULE)
+        ? []
+        : [`Writing the reply in ${CORE} lacks "${FIRST_LINE_RULE}"`]),
+    ],
+  },
+  {
+    name: 'Given a reply that rests on platform or vendor documentation, when the agent writes it, then it ends with a numbered sources block that says per page whether the reply follows it, and every block that names a platform or vendor API carries its source number or the label not looked up',
     failures: () =>
-      [LINK_RULE, DEVIATION_RULE]
+      [SOURCES_RULE, NUMBER_RULE]
         .filter(rule => !replySection.includes(rule))
         .map(rule => `Writing the reply in ${CORE} lacks "${rule}"`),
   },
