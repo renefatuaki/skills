@@ -43,6 +43,9 @@ const FEATURE_BRIEF =
 const BUDGET_STOP =
   'reaches 150 % of the budget, and reports the diff and what is left instead of continuing.';
 
+const MAIN_THREAD_MEASURES =
+  'After it integrates each diff, the main thread measures and stops the same way.';
+
 const NO_RELEASE =
   'For an app that has no release, write no migration or compatibility code for older installs.';
 
@@ -80,6 +83,10 @@ const CASES: { name: string; failures: () => string[] }[] = [
       ...missing([TICKET], [TICKET_BRIEF, BUDGET_STOP]),
       ...missing([FEATURE], [FEATURE_BRIEF, BUDGET_STOP]),
     ],
+  },
+  {
+    name: 'Given criteria built in parallel, when the main thread integrates each diff, then it measures the whole change and stops at 150 % of the budget the same way',
+    failures: () => missing([TICKET, FEATURE], [MAIN_THREAD_MEASURES]),
   },
   {
     name: 'Given an app that has no release, when a runner builds a change, then the Ticket and Feature playbooks tell it to write no migration or compatibility code for older installs',
