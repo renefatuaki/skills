@@ -71,6 +71,13 @@ const MEASUREMENT = /insertions plus deletions that `([^`]+)` prints/;
 /** Matches the command whose output the plan records as its base SHA. */
 const BASE_SHA = /base SHA, the commit that `([^`]+)` prints/;
 
+/** Matches the pathspec a playbook adds for each untracked file that is not part of the change. */
+const OUTSIDE_THE_CHANGE =
+  /one more `([^`]+)` leaves out each other generated file and each untracked file that is not part of the change/;
+
+const SCRATCH_OUTSIDE =
+  'A builder writes its scratch files outside the worktree.';
+
 /** Records the base of a branch as a playbook's plan does, before the change is built. */
 type Plan = (cwd: string, base?: string) => void;
 
@@ -234,6 +241,29 @@ const CASES: { name: string; failures: () => string[] }[] = [
         return clone;
       }),
   },
+  {
+    name: 'Given a branch with a new file of 20 lines and an untracked file of 30 lines that is not part of the change, when the measurement runs with the pathspec the playbooks name for it, then it counts the 20 lines and builders keep scratch files outside the worktree',
+    failures: () => [
+      ...missing([TICKET, FEATURE], [SCRATCH_OUTSIDE]),
+      ...[TICKET, FEATURE].flatMap(path => {
+        const pathspec = OUTSIDE_THE_CHANGE.exec(read(path))?.[1] ?? '';
+
+        return miscounts(
+          [path],
+          20,
+          () => {
+            const clone = branchOffDev();
+
+            writeLines(clone, 'criterion.txt', 20);
+            writeLines(clone, 'scratch-repro.sh', 30);
+
+            return clone;
+          },
+          pathspec.replace('<path>', 'scratch-repro.sh'),
+        );
+      }),
+    ],
+  },
 ];
 
 function read(path: string): string {
@@ -255,6 +285,7 @@ function miscounts(
   paths: string[],
   expected: number,
   repository: (plan: Plan) => string,
+  extraPathspec = '',
 ): string[] {
   return paths.flatMap(path => {
     const text = read(path);
@@ -287,7 +318,7 @@ function miscounts(
 
     const { status, stdout, stderr } = shell(
       cwd,
-      command
+      `${command} ${extraPathspec}`
         .replaceAll('<base>', recorded.base)
         .replaceAll('<sha>', recorded.sha),
     );
