@@ -26,6 +26,12 @@ const PLACEHOLDER = /<[a-z][a-z -]*>(\.\.\.)?/g;
 /** Holds the shortest wait in seconds after an appearance switch, twice the half second the fade took on iOS 27.2. */
 const SETTLE_SECONDS = 1;
 
+/** Matches the UDID `simctl create` prints for a new device. */
+const UDID = /[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/;
+
+/** What the stand-ins received in one run of the skill, and the UDID the agent read from create. */
+type Run = { calls: string[][]; udid: string | undefined };
+
 const SKILL_FOLDER = './skills/verification/control-ios';
 
 const SKILL = 'plugins/forge/skills/verification/control-ios/SKILL.md';
@@ -35,12 +41,12 @@ const MANIFEST = 'plugins/forge/.claude-plugin/plugin.json';
 /** Lists the commands that take a named screen from a build to a screenshot in each appearance, in the order the skill runs them. */
 const SCREENSHOT_RUN = [
   '-derivedDataPath <worktree>/DerivedData',
-  'xcrun simctl install "$device"',
-  'xcrun simctl launch "$device" <bundle-id> <argument>',
-  'xcrun simctl ui "$device" appearance light',
-  'xcrun simctl io "$device" screenshot <shots>/<screen>-light.png',
-  'xcrun simctl ui "$device" appearance dark',
-  'xcrun simctl io "$device" screenshot <shots>/<screen>-dark.png',
+  'xcrun simctl install <udid>',
+  'xcrun simctl launch <udid> <bundle-id> <argument>',
+  'xcrun simctl ui <udid> appearance light',
+  'xcrun simctl io <udid> screenshot <shots>/<screen>-light.png',
+  'xcrun simctl ui <udid> appearance dark',
+  'xcrun simctl io <udid> screenshot <shots>/<screen>-dark.png',
 ];
 
 const DISK_LIMIT =
@@ -60,9 +66,9 @@ const SCREENSHOT_REPLY =
 
 /** Lists the commands that give each agent a device of its own, named after its worktree, from creation to deletion. */
 const OWN_DEVICE = [
-  'device=$(xcrun simctl create "control-ios-$(basename "$(git rev-parse --show-toplevel)")"',
-  'xcrun simctl bootstatus "$device" -b',
-  'xcrun simctl delete "$device"',
+  'xcrun simctl create "control-ios-$(basename "$(git rev-parse --show-toplevel)")"',
+  'xcrun simctl bootstatus <udid> -b',
+  'xcrun simctl delete <udid>',
 ];
 
 /** Matches a simctl command that targets whichever device is booted, the user's or another agent's among them. */
@@ -169,7 +175,7 @@ const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given the animated switch between light and dark, when the agent takes a screenshot in each appearance, then it waits for the switch to settle first',
     failures: () => {
-      const calls = runSkill();
+      const { calls } = runSkill();
 
       return ['light', 'dark'].flatMap(appearance => {
         const switched = calls.findIndex(
@@ -201,48 +207,78 @@ const CASES: { name: string; failures: () => string[] }[] = [
       });
     },
   },
+  {
+    name: 'Given each step in a Bash call of its own, when the agent builds, installs, launches, takes the screenshots and deletes the device, then every call targets the device create returned',
+    failures: () => {
+      const { calls, udid } = runSkill();
+
+      return [
+        ...calls
+          .filter(
+            call => targetOf(call) !== undefined && targetOf(call) !== udid,
+          )
+          .map(
+            call =>
+              `${call.join(' ')} targets "${targetOf(call)}", not the device create returned`,
+          ),
+        ...(udid !== undefined &&
+        calls.some(call => call[2] === 'delete' && call[3] === udid)
+          ? []
+          : [`${SKILL} leaves the device create returned`]),
+      ];
+    },
+  },
 ];
 
 function read(path: string): string {
   return readFileSync(join(root, path), 'utf8');
 }
 
-/** Runs each sh block of the skill in a shell of its own, as an agent runs each step in a Bash call of its own, and returns the calls the stand-ins logged. */
-function runSkill(): string[][] {
+/** Runs each sh block of the skill in a shell of its own, as an agent runs each step in a Bash call of its own, and returns the calls the stand-ins logged with the UDID the agent read from create. */
+function runSkill(): Run {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'control-ios-')));
   const log = join(scratch, 'calls.jsonl');
-  const values: Record<string, string> = {
-    '<device type>': 'iPhone 17',
-    '<worktree>': join(scratch, 'worktree'),
-    '<scheme>': 'Probe',
-    '<app>': 'Probe',
-    '<bundle-id>': 'dev.example.probe',
-    '<argument>...': '-screen detail',
-    '<screen>': 'detail',
-    '<shots>': join(scratch, 'shots'),
-  };
+  const values = new Map([
+    ['<device type>', 'iPhone 17'],
+    ['<worktree>', join(scratch, 'worktree')],
+    ['<scheme>', 'Probe'],
+    ['<app>', 'Probe'],
+    ['<bundle-id>', 'dev.example.probe'],
+    ['<argument>...', '-screen detail'],
+    ['<screen>', 'detail'],
+    ['<shots>', join(scratch, 'shots')],
+  ]);
 
   writeFileSync(log, '');
 
   for (const [, block] of read(SKILL).matchAll(/```sh\n([\s\S]*?)```/g)) {
     const script = block.replace(PLACEHOLDER, placeholder => {
-      if (!(placeholder in values)) {
+      const value = values.get(placeholder);
+
+      if (value === undefined) {
         throw new Error(
           `${SKILL} uses ${placeholder}, which the test does not fill`,
         );
       }
 
-      return values[placeholder];
+      return value;
     });
 
-    spawnSync('/bin/sh', ['-c', script], {
+    const { stdout } = spawnSync('/bin/sh', ['-c', script], {
       cwd: root,
+      encoding: 'utf8',
       env: {
         ...process.env,
         PATH: `${STAND_INS}:${process.env.PATH}`,
         CONTROL_IOS_LOG: log,
       },
     });
+
+    const printed = UDID.exec(stdout)?.[0];
+
+    if (printed !== undefined && !values.has('<udid>')) {
+      values.set('<udid>', printed);
+    }
   }
 
   const calls = readFileSync(log, 'utf8')
@@ -252,7 +288,20 @@ function runSkill(): string[][] {
 
   rmSync(scratch, { recursive: true, force: true });
 
-  return calls;
+  return { calls, udid: values.get('<udid>') };
+}
+
+/** Returns the device a stand-in call targets, or undefined for a call that takes none. */
+function targetOf(call: string[]): string | undefined {
+  if (call[0] === 'xcodebuild') {
+    return call.find(arg => arg.startsWith('platform='))?.split('id=')[1];
+  }
+
+  if (call[0] === 'xcrun' && call[2] !== 'create') {
+    return call.slice(3).find(arg => !arg.startsWith('-'));
+  }
+
+  return undefined;
 }
 
 let failed = 0;

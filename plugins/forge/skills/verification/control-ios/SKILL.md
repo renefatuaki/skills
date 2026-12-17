@@ -12,14 +12,17 @@ A change to an iOS view counts as done only with screenshots of it that you took
 Every agent drives a Simulator device of its own, so agents that run in parallel never share one. Create it named after the worktree, boot it, and fix the clock so images compare.
 
 ```sh
-device=$(xcrun simctl create "control-ios-$(basename "$(git rev-parse --show-toplevel)")" "<device type>")
-xcrun simctl bootstatus "$device" -b
-xcrun simctl status_bar "$device" override --time 9:41
+xcrun simctl create "control-ios-$(basename "$(git rev-parse --show-toplevel)")" "<device type>"
 ```
 
 `<device type>` is the iPhone the task names, otherwise one from `xcrun simctl list devicetypes`, such as `"iPhone 17"`. Without a runtime, `create` picks the newest one the device type supports.
 
-Every later command takes `"$device"`. Never pass `booted`, which picks one of the booted devices, the user's or another agent's among them. Never drive, erase or delete a device you did not create.
+`create` prints the UDID of the new device. Write it in place of `<udid>` in every later command, because a shell variable does not survive into the next Bash call. Never pass `booted`, which picks one of the booted devices, the user's or another agent's among them. Never drive, erase or delete a device you did not create.
+
+```sh
+xcrun simctl bootstatus <udid> -b
+xcrun simctl status_bar <udid> override --time 9:41
+```
 
 ## Build and install
 
@@ -30,10 +33,10 @@ A build writes its output only into the worktree it builds, Xcode into `<worktre
 ```sh
 xcodebuild build \
   -scheme <scheme> \
-  -destination "platform=iOS Simulator,id=$device" \
+  -destination "platform=iOS Simulator,id=<udid>" \
   -derivedDataPath <worktree>/DerivedData
 
-xcrun simctl install "$device" <worktree>/DerivedData/Build/Products/Debug-iphonesimulator/<app>.app
+xcrun simctl install <udid> <worktree>/DerivedData/Build/Products/Debug-iphonesimulator/<app>.app
 ```
 
 ## Open the named screen
@@ -41,7 +44,7 @@ xcrun simctl install "$device" <worktree>/DerivedData/Build/Products/Debug-iphon
 The named screen is the one the change touches. Launch the app straight onto it with a launch argument the app reads from [`ProcessInfo.processInfo.arguments`](https://developer.apple.com/documentation/foundation/processinfo/arguments).
 
 ```sh
-xcrun simctl launch "$device" <bundle-id> <argument>...
+xcrun simctl launch <udid> <bundle-id> <argument>...
 ```
 
 When the app reads no argument for that screen, add one that opens it behind `#if DEBUG`, so a release build ignores it, and name it in the reply as work the task did not name. A deep link through `xcrun simctl openurl` is no route, because iOS first asks `Open in "<app>"?` and `simctl` cannot confirm it.
@@ -51,12 +54,12 @@ When the app reads no argument for that screen, add one that opens it behind `#i
 Take the screenshots once the screen shows. `simctl ui` fades the running app into the new appearance, so wait 2 seconds after each switch.
 
 ```sh
-xcrun simctl ui "$device" appearance light
+xcrun simctl ui <udid> appearance light
 sleep 2
-xcrun simctl io "$device" screenshot <shots>/<screen>-light.png
-xcrun simctl ui "$device" appearance dark
+xcrun simctl io <udid> screenshot <shots>/<screen>-light.png
+xcrun simctl ui <udid> appearance dark
 sleep 2
-xcrun simctl io "$device" screenshot <shots>/<screen>-dark.png
+xcrun simctl io <udid> screenshot <shots>/<screen>-dark.png
 ```
 
 `<shots>` is a folder outside the worktree, such as the session's scratchpad, with the device's name in its path, so parallel agents never overwrite each other's images.
@@ -68,7 +71,7 @@ Read both screenshots. Check that each shows the named screen with the change, a
 Delete the device once the screenshots are read, also when a step failed.
 
 ```sh
-xcrun simctl delete "$device"
+xcrun simctl delete <udid>
 ```
 
 When `simctl` or `xcodebuild` fails with `CoreSimulatorService connection became invalid`, the Bash sandbox blocks CoreSimulator. Run the command with the sandbox disabled.
