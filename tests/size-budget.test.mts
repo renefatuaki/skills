@@ -97,6 +97,25 @@ const CASES: { name: string; failures: () => string[] }[] = [
         return clone;
       }),
   },
+  {
+    name: 'Given a unit of 250 lines already committed on the branch, when the next unit of 250 lines is measured, then the Ticket and Feature playbooks count both units with one command',
+    failures: () => [
+      ...(MEASUREMENT.exec(read(TICKET))?.[1] ===
+      MEASUREMENT.exec(read(FEATURE))?.[1]
+        ? []
+        : [`${TICKET} and ${FEATURE} name different measurement commands`]),
+      ...miscounts([TICKET, FEATURE], 500, () => {
+        const clone = branchOffDev();
+
+        writeLines(clone, 'unit1.txt', 250);
+        git(clone, 'add', '.');
+        git(clone, 'commit', '--quiet', '--message', 'feat: unit 1');
+        writeLines(clone, 'unit2.txt', 250);
+
+        return clone;
+      }),
+    ],
+  },
 ];
 
 function read(path: string): string {
