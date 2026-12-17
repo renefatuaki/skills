@@ -16,7 +16,7 @@ export type Trigger = {
   columns: number;
 };
 
-type AppElements = Pick<Elements['desktop'], 'Button' | 'Progress' | 'Text'>;
+type AppElements = Pick<Elements['desktop'], 'Button' | 'Text'>;
 
 const TRIGGER_KEY = 'trigger';
 // Borrows the diff panel's action, whose chord does nothing at the prompt while the panel is closed.
@@ -67,14 +67,9 @@ export function terminalTrigger(
 }
 
 export function appTrigger(
-  { Button, Progress, Text }: AppElements,
+  { Button, Text }: AppElements,
   { phase, onTrigger }: Band,
 ): Trigger {
-  const progress =
-    phase.kind === 'optimizing'
-      ? [Progress({ label: 'Optimizing the prompt' })]
-      : [];
-
   const failure =
     phase.kind === 'failed'
       ? [
@@ -93,7 +88,7 @@ export function appTrigger(
     onPress: onTrigger,
   });
 
-  return { parts: [button, ...progress, ...failure], columns: 0 };
+  return { parts: [button, ...failure], columns: 0 };
 }
 
 /** Writes the label as the terminal draws a Button, in the brackets that stand in for a border, which would take three rows. */
