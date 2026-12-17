@@ -4,24 +4,13 @@ Idioms for the rules in [../SKILL.md](../SKILL.md). Follow the project's existin
 
 ## Naming
 
-Classes `UpperCamelCase`, functions and properties `lowerCamelCase`, constants `SCREAMING_SNAKE_CASE`. Booleans read as questions, `isEnabled`, `hasItems`. Functions that return a value and do no work read as properties, so a getter with no side effect is a `val`, not a `fun getX()`.
+Functions that return a value and do no work read as properties, so a getter with no side effect is a `val`, not a `fun getX()`.
 
 - [Kotlin Coding Conventions](https://kotlinlang.org/docs/coding-conventions.html)
 
 ## Guards and errors
 
 Guards are early `return`, or `require`, `check` and `requireNotNull` when the failed precondition is a caller bug.
-
-```kotlin
-fun messageUser(
-    user: User?,
-    message: String?,
-) {
-    if (user == null || message == null || !user.acceptsMessages) return
-
-    user.send(message)
-}
-```
 
 Real errors are exceptions, or a `sealed` result type or `Result` where the project already returns results. A returned code or nullable-as-error is synthetic.
 

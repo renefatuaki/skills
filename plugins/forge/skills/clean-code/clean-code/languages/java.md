@@ -4,23 +4,13 @@ Idioms for the rules in [../SKILL.md](../SKILL.md). Follow the project's existin
 
 ## Naming
 
-Classes `UpperCamelCase`, methods and fields `lowerCamelCase`, constants `SCREAMING_SNAKE_CASE`. Booleans read as questions, `isValid`, `hasNext`. Accessors keep the `get`, `is` and `set` prefixes the ecosystem expects, records drop them.
+Accessors keep the `get`, `is` and `set` prefixes the ecosystem expects, records drop them.
 
 - [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html)
 
 ## Guards and errors
 
 Guards are early `return` or `throw` at the top of the method, `Objects.requireNonNull` for null preconditions.
-
-```java
-void messageUser(User user, String message) {
-  if (user == null || message == null || !user.acceptsMessages()) {
-    return;
-  }
-
-  user.send(message);
-}
-```
 
 Real errors are exceptions. Use an unchecked exception for a caller bug and a checked or domain exception for a failure the caller must handle, following the project's convention. A returned status code, a boolean success flag or a `null` meaning failure is synthetic.
 

@@ -99,13 +99,7 @@ Once a class's public shape is settled, new variants are added beside it, not in
 
 ## The other three
 
-Liskov substitution: a subtype must work everywhere its base type works. A `Penguin` that extends a `Bird` with `fly()` breaks that. Model the hierarchy so every subtype honours the base contract, `FlyingBird` beside `Bird`.
-
-Interface segregation: several small interfaces beat one wide one. An `InMemoryDatabase` forced to implement `connect()` because `Database` declares it needs `Database` split into `Database` and `RemoteDatabase`.
-
-Dependency inversion: depend on the abstraction, not the concrete type. A constructor that checks which database it received and connects some of them depends on concretions. Take a `Database` that is already connected and let the caller do the connecting.
-
-These three shape modelling more than readability. Apply them when you design a hierarchy, and lean on the first two principles for everyday code.
+Liskov substitution, interface segregation and dependency inversion shape modelling more than readability. Apply them when you design a hierarchy, and lean on the first two principles for everyday code.
 
 ## Common sense
 
