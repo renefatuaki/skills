@@ -34,7 +34,6 @@ Done when every comment in the touched symbol is one content line, punctuated, f
 
 - `// MARK:`, `#region` and license headers stay as they are. In Swift, add `// MARK: -` groups when a type holds two or more of the groups listed in the Swift guide.
 - `TODO` and `FIXME` carry a ticket or issue link on the same line.
-- Commented-out code is deleted. Version control keeps the history.
 
 ## Hook feedback
 

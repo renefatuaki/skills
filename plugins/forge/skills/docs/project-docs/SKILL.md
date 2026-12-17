@@ -50,7 +50,6 @@ Write [GitHub Flavored Markdown](https://docs.github.com/en/get-started/writing-
 - The code is the source. What a file in the repository already says (configuration, scripts, types) gets a relative link. The doc states only what the code cannot say. A reference names each entry with its meaning and links the file that defines it for the details.
 - Foreign behaviour (a framework, a library, a specification) gets one sentence and the link to the official documentation.
 - Link the plain-text form of a page when the host serves one, so an agent following the link reads Markdown instead of HTML: `.md` appended to the path on docs.github.com and code.claude.com, `.patch` appended to a GitHub commit URL, `raw.githubusercontent.com` for a file in a repository. Check the variant answers before using it, a `curl -sI` showing `text/markdown` or `text/plain` is enough.
-- Every relative link resolves to a file that exists.
 
 ## markdownlint
 
