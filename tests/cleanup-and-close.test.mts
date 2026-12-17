@@ -15,6 +15,12 @@ const NEXT_STEPS = 'plugins/forge/skills/github/next-steps/SKILL.md';
 /** Phrases the operator types after a merge, which the description names so the skill loads without its slash command. */
 const CLEANUP_PHRASES = ['räum auf', 'gemergt', 'clean up'];
 
+/** Phrases of the rule that ends the reply of next-steps with a verdict on closing the session. */
+const CLOSE_VERDICT = [
+  'The last line says whether the session can be closed',
+  'what blocks it',
+];
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given the operator writes "räum auf", "gemergt" or "clean up", when Claude picks a skill, then cleanup-merged loads without the slash command',
@@ -43,6 +49,18 @@ const CASES: { name: string; failures: () => string[] }[] = [
       return cleanup !== -1 && cleanup < listing
         ? []
         : [`${NEXT_STEPS} lists before it runs the cleanup-merged skill`];
+    },
+  },
+  {
+    name: 'Given next-steps showed what is open, when its reply ends, then the last line says whether the session can be closed and what blocks it if not',
+    failures: () => {
+      const listStep = read(NEXT_STEPS)
+        .split('\n')
+        .find(line => line.includes('**Show the list.**'));
+
+      return CLOSE_VERDICT.filter(phrase => !listStep?.includes(phrase)).map(
+        phrase => `the list step of ${NEXT_STEPS} lacks "${phrase}"`,
+      );
     },
   },
 ];
