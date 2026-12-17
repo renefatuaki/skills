@@ -74,6 +74,25 @@ const CASES: { name: string; failures: () => string[] }[] = [
           }),
       ),
   },
+  {
+    name: 'Given cleanup-merged and the Worktree cleanup playbook, when they free the build output, then they do it through git worktree remove, with no rm -rf',
+    failures: () =>
+      [
+        'plugins/forge/skills/github/cleanup-merged/SKILL.md',
+        `${ENGINEERING}/playbooks/worktree-cleanup.md`,
+      ].flatMap(path => {
+        const text = read(path);
+
+        return [
+          ...(text.includes('`git worktree remove --force')
+            ? []
+            : [
+                `${path} does not free the build output with git worktree remove`,
+              ]),
+          ...(text.includes('rm -rf') ? [`${path} names rm -rf`] : []),
+        ];
+      }),
+  },
 ];
 
 function read(path: string): string {
