@@ -262,6 +262,29 @@ const CASES: { name: string; failures: () => string[] }[] = [
     },
   },
   {
+    name: 'Given a Bash call that starts outside the worktree, when the agent builds, then xcodebuild builds the project of the worktree',
+    failures: () => {
+      const { calls } = runSkill();
+      const builds = calls.filter(call => call[0] === 'xcodebuild');
+
+      return builds.length > 0 &&
+        builds.every(call => {
+          const project = call.indexOf('-project');
+
+          return (
+            project !== -1 &&
+            (call[project + 1] ?? '').endsWith(
+              join('worktree', 'Probe.xcodeproj'),
+            )
+          );
+        })
+        ? []
+        : [
+            `${SKILL} builds without -project in the worktree, so the build depends on the folder the Bash call starts in`,
+          ];
+    },
+  },
+  {
     name: 'Given a shots folder that does not exist yet, when the agent takes the screenshots, then both images are written',
     failures: () => {
       const { shots } = runSkill();
@@ -285,6 +308,7 @@ function runSkill(): Run {
   const values = new Map([
     ['<device type>', 'iPhone 17'],
     ['<worktree>', join(scratch, 'worktree')],
+    ['<project>', join(scratch, 'worktree', 'Probe.xcodeproj')],
     ['<scheme>', 'Probe'],
     ['<app>', 'Probe'],
     ['<bundle-id>', 'dev.example.probe'],
