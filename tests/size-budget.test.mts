@@ -85,6 +85,29 @@ const CASES: { name: string; failures: () => string[] }[] = [
     ],
   },
   {
+    name: 'Given a ticket worktree with a staged change of 10 lines and an untracked file of 20 lines, when the measurement runs, then it counts 30 lines and git status reads as before',
+    failures: () =>
+      [TICKET, FEATURE].flatMap(path => {
+        const worktree = join(mkdtempSync(join(scratch, 'ticket-')), 'ticket');
+
+        git(branchOffDev(), 'worktree', 'add', '--quiet', worktree, 'HEAD');
+        writeLines(worktree, 'app.txt', 60);
+        git(worktree, 'add', 'app.txt');
+        writeLines(worktree, 'criterion.txt', 20);
+
+        const before = git(worktree, 'status', '--porcelain');
+        const miscounted = miscounts([path], 30, () => worktree);
+        const after = git(worktree, 'status', '--porcelain');
+
+        return after === before
+          ? miscounted
+          : [
+              ...miscounted,
+              `${path} changes git status from ${JSON.stringify(before)} to ${JSON.stringify(after)}`,
+            ];
+      }),
+  },
+  {
     name: 'Given criteria built in parallel, when the main thread integrates each diff, then it measures the whole change and stops at 150 % of the budget the same way',
     failures: () => missing([TICKET, FEATURE], [MAIN_THREAD_MEASURES]),
   },
