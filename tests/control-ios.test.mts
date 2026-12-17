@@ -1,12 +1,30 @@
 #!/usr/bin/env node
 
-// Reads the skill texts and fails when an iOS view change can count as done without a simulator screenshot the agent took and read.
+// Reads the skill texts, runs the skill's commands against stand-ins for the simulator tools, and fails when an iOS view change can count as done without a simulator screenshot the agent took and read.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Stands in for xcrun, xcodebuild and sleep, so the skill's commands run without a simulator and log what they received. */
+const STAND_INS = join(root, 'tests', 'fixtures', 'control-ios', 'bin');
+
+/** Matches a placeholder an agent fills in the skill's commands, such as `<scheme>` or `<argument>...`. */
+const PLACEHOLDER = /<[a-z][a-z -]*>(\.\.\.)?/g;
+
+/** Holds the shortest wait in seconds after an appearance switch, twice the half second the fade took on iOS 27.2. */
+const SETTLE_SECONDS = 1;
 
 const SKILL_FOLDER = './skills/verification/control-ios';
 
@@ -148,10 +166,93 @@ const CASES: { name: string; failures: () => string[] }[] = [
       ];
     },
   },
+  {
+    name: 'Given the animated switch between light and dark, when the agent takes a screenshot in each appearance, then it waits for the switch to settle first',
+    failures: () => {
+      const calls = runSkill();
+
+      return ['light', 'dark'].flatMap(appearance => {
+        const switched = calls.findIndex(
+          call =>
+            call[2] === 'ui' &&
+            call[4] === 'appearance' &&
+            call[5] === appearance,
+        );
+
+        const shot = calls.findIndex(
+          (call, index) =>
+            index > switched &&
+            call[2] === 'io' &&
+            call[4] === 'screenshot' &&
+            call[5].endsWith(`-${appearance}.png`),
+        );
+
+        const waited = calls
+          .slice(switched, shot)
+          .some(
+            call => call[0] === 'sleep' && Number(call[1]) >= SETTLE_SECONDS,
+          );
+
+        return switched !== -1 && shot !== -1 && waited
+          ? []
+          : [
+              `${SKILL} takes the ${appearance} screenshot without waiting ${SETTLE_SECONDS} s after the switch`,
+            ];
+      });
+    },
+  },
 ];
 
 function read(path: string): string {
   return readFileSync(join(root, path), 'utf8');
+}
+
+/** Runs each sh block of the skill in a shell of its own, as an agent runs each step in a Bash call of its own, and returns the calls the stand-ins logged. */
+function runSkill(): string[][] {
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'control-ios-')));
+  const log = join(scratch, 'calls.jsonl');
+  const values: Record<string, string> = {
+    '<device type>': 'iPhone 17',
+    '<worktree>': join(scratch, 'worktree'),
+    '<scheme>': 'Probe',
+    '<app>': 'Probe',
+    '<bundle-id>': 'dev.example.probe',
+    '<argument>...': '-screen detail',
+    '<screen>': 'detail',
+    '<shots>': join(scratch, 'shots'),
+  };
+
+  writeFileSync(log, '');
+
+  for (const [, block] of read(SKILL).matchAll(/```sh\n([\s\S]*?)```/g)) {
+    const script = block.replace(PLACEHOLDER, placeholder => {
+      if (!(placeholder in values)) {
+        throw new Error(
+          `${SKILL} uses ${placeholder}, which the test does not fill`,
+        );
+      }
+
+      return values[placeholder];
+    });
+
+    spawnSync('/bin/sh', ['-c', script], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PATH: `${STAND_INS}:${process.env.PATH}`,
+        CONTROL_IOS_LOG: log,
+      },
+    });
+  }
+
+  const calls = readFileSync(log, 'utf8')
+    .split('\n')
+    .filter(line => line !== '')
+    .map(line => JSON.parse(line));
+
+  rmSync(scratch, { recursive: true, force: true });
+
+  return calls;
 }
 
 let failed = 0;

@@ -48,12 +48,14 @@ When the app reads no argument for that screen, add one that opens it behind `#i
 
 ## Light and dark
 
-Take the screenshots once the screen shows. `simctl ui` switches the running app at once, so the screen stays open between them.
+Take the screenshots once the screen shows. `simctl ui` fades the running app into the new appearance, so wait 2 seconds after each switch.
 
 ```sh
 xcrun simctl ui "$device" appearance light
+sleep 2
 xcrun simctl io "$device" screenshot <shots>/<screen>-light.png
 xcrun simctl ui "$device" appearance dark
+sleep 2
 xcrun simctl io "$device" screenshot <shots>/<screen>-dark.png
 ```
 

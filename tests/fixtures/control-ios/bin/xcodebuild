@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+
+// Stands in for xcodebuild and logs each call to CONTROL_IOS_LOG.
+
+const { appendFileSync } = require('node:fs');
+
+appendFileSync(
+  process.env.CONTROL_IOS_LOG,
+  `${JSON.stringify(['xcodebuild', ...process.argv.slice(2)])}\n`,
+);

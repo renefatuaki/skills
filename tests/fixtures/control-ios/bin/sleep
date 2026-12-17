@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+
+// Stands in for sleep, logs each call to CONTROL_IOS_LOG and returns at once.
+
+const { appendFileSync } = require('node:fs');
+
+appendFileSync(
+  process.env.CONTROL_IOS_LOG,
+  `${JSON.stringify(['sleep', ...process.argv.slice(2)])}\n`,
+);

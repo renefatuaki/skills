@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+
+// Stands in for `xcrun simctl` and logs each call to CONTROL_IOS_LOG.
+
+const { appendFileSync } = require('node:fs');
+
+appendFileSync(
+  process.env.CONTROL_IOS_LOG,
+  `${JSON.stringify(['xcrun', ...process.argv.slice(2)])}\n`,
+);
