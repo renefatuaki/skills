@@ -66,8 +66,8 @@ type Repository = {
   github: string;
   defaultBranch: string;
   merged: PullRequestNode[];
-  /** The open pull requests, by their base as `gh pr list --json baseRefName` prints them. */
-  open: { baseRefName: string }[];
+  /** The open pull requests as `gh pr list --json baseRefName,headRefName` prints them. */
+  open: { baseRefName: string; headRefName: string }[];
   openIssues: number[];
 };
 
@@ -348,7 +348,7 @@ const CASES: {
         pullRequest(app, { number: 11, branch: layer, head, body: 'Refs #10' }),
       );
 
-      app.open.push({ baseRefName: layer });
+      app.open.push({ baseRefName: layer, headRefName: 'feat/10-scan' });
       app.openIssues.push(10);
 
       const before = git(app.path, 'rev-parse', 'dev');
@@ -383,24 +383,7 @@ const CASES: {
 
       git(app.path, 'worktree', 'add', '-q', '-b', top, ticket, 'dev');
 
-      const heads = [...layers, top].map((branch, index) => {
-        const head = commitFile(ticket, `layer-${index + 1}.txt`);
-
-        if (branch !== top) {
-          git(ticket, 'branch', branch, head);
-        }
-
-        git(
-          ticket,
-          'push',
-          '-q',
-          'origin',
-          `${branch}:refs/heads/${branch}`,
-          `${branch}:refs/pull/${27 + index}/head`,
-        );
-
-        return head;
-      });
+      const heads = pushStack(ticket, top, layers, 27);
 
       squashMerge(app, top);
       app.merged.push(
@@ -446,6 +429,56 @@ const CASES: {
           fastForward: fastForwarded(app, before),
         }),
         snapshots: new Map([[app, clean(app)]]),
+      };
+    },
+  },
+  {
+    name: 'Given a stack whose top pull request merged into the layer below it while the pull requests of both layers stay open, when the cleanup runs, then both layers stay locally and on GitHub',
+    build: caseFolder => {
+      const app = createRepository(caseFolder, 'app');
+      const top = 'feat/9-x';
+      const layers = [`stack/${top}/1`, `stack/${top}/2`];
+
+      git(app.path, 'switch', '-q', '-c', top, 'dev');
+
+      const heads = pushStack(app.path, top, layers, 1);
+
+      git(app.path, 'switch', '-q', 'dev');
+      squashMerge(app, top, layers[1]);
+      app.merged.push(
+        pullRequest(app, { number: 3, branch: top, head: heads[2], body: '' }),
+      );
+
+      app.open.push(
+        { baseRefName: 'dev', headRefName: layers[0] },
+        { baseRefName: layers[0], headRefName: layers[1] },
+      );
+
+      return {
+        cwd: app.path,
+        report: report({
+          path: app.path,
+          pullRequests: [
+            {
+              ...pullRequestReport(app, 3, top),
+              removed: [
+                { kind: 'branch', name: top },
+                { kind: 'remote branch', name: top },
+              ],
+            },
+          ],
+          fastForward: 'dev is up to date with origin.',
+        }),
+        snapshots: new Map([
+          [
+            app,
+            {
+              ...clean(app),
+              branches: ['dev', 'main', ...layers],
+              originBranches: ['dev', 'main', ...layers],
+            },
+          ],
+        ]),
       };
     },
   },
@@ -723,12 +756,43 @@ function mergeTicket(
   repository.merged.push(pullRequest(repository, { ...ticket, head }));
 }
 
-function squashMerge(repository: Repository, branch: string): void {
+/** Commits one file per layer of the stack in the worktree of its top, bottom first, gives each layer below the top its branch and pushes every branch with the ref of its pull request, numbered up from the first. */
+function pushStack(
+  worktree: string,
+  top: string,
+  layers: readonly string[],
+  firstNumber: number,
+): string[] {
+  return [...layers, top].map((branch, index) => {
+    const head = commitFile(worktree, `layer-${index + 1}.txt`);
+
+    if (branch !== top) {
+      git(worktree, 'branch', branch, head);
+    }
+
+    git(
+      worktree,
+      'push',
+      '-q',
+      'origin',
+      `${branch}:refs/heads/${branch}`,
+      `${branch}:refs/pull/${firstNumber + index}/head`,
+    );
+
+    return head;
+  });
+}
+
+function squashMerge(
+  repository: Repository,
+  branch: string,
+  base = 'dev',
+): void {
   git(repository.github, 'fetch', '-q', 'origin');
-  git(repository.github, 'reset', '-q', '--hard', 'origin/dev');
+  git(repository.github, 'reset', '-q', '--hard', `origin/${base}`);
   git(repository.github, 'merge', '-q', '--squash', `origin/${branch}`);
   git(repository.github, 'commit', '-q', '-m', `Merge ${branch}`);
-  git(repository.github, 'push', '-q', 'origin', 'HEAD:dev');
+  git(repository.github, 'push', '-q', 'origin', `HEAD:${base}`);
 }
 
 /** Writes the file and commits everything in the worktree, returning the new commit. */
