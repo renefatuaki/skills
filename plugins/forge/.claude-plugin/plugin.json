@@ -78,6 +78,7 @@
     "./skills/tooling/package-manager",
     "./skills/verification/benchmark-checklist",
     "./skills/verification/control-cli",
+    "./skills/verification/control-ios",
     "./skills/verification/control-ui",
     "./skills/verification/create-formal-verification-skill",
     "./skills/verification/create-verification-skill",
