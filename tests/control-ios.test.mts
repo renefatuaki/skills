@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+
+// Reads the skill texts and fails when an iOS view change can count as done without a simulator screenshot the agent took and read.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const SKILL_FOLDER = './skills/verification/control-ios';
+
+const SKILL = 'plugins/forge/skills/verification/control-ios/SKILL.md';
+
+const MANIFEST = 'plugins/forge/.claude-plugin/plugin.json';
+
+/** Lists the commands that take a named screen from a build to a screenshot in each appearance, in the order the skill runs them. */
+const SCREENSHOT_RUN = [
+  '-derivedDataPath <worktree>/DerivedData',
+  'xcrun simctl install "$device"',
+  'xcrun simctl launch "$device" <bundle-id> <argument>',
+  'xcrun simctl ui "$device" appearance light',
+  'xcrun simctl io "$device" screenshot <shots>/<screen>-light.png',
+  'xcrun simctl ui "$device" appearance dark',
+  'xcrun simctl io "$device" screenshot <shots>/<screen>-dark.png',
+];
+
+const DISK_LIMIT =
+  'With less than 20 GB free under `Avail`, do not start the build and report the shortage instead.';
+
+const CASES: { name: string; failures: () => string[] }[] = [
+  {
+    name: 'Given an iOS view change, when an agent runs the control-ios skill under verification/, then it drives the simulator and returns a screenshot of the named screen in light and in dark mode',
+    failures: () => {
+      const manifest: { skills: string[] } = JSON.parse(read(MANIFEST));
+
+      if (!existsSync(join(root, SKILL))) {
+        return [`${SKILL} does not exist`];
+      }
+
+      const text = read(SKILL);
+      const positions = SCREENSHOT_RUN.map(command => text.indexOf(command));
+
+      return [
+        ...(manifest.skills.includes(SKILL_FOLDER)
+          ? []
+          : [`${MANIFEST} does not list ${SKILL_FOLDER}`]),
+        ...(text.startsWith('---\nname: control-ios\n')
+          ? []
+          : [`${SKILL} does not open with the name control-ios`]),
+        ...SCREENSHOT_RUN.filter((_, index) => positions[index] === -1).map(
+          command => `${SKILL} lacks ${command}`,
+        ),
+        ...(positions.every(
+          (position, index) => index === 0 || position > positions[index - 1],
+        )
+          ? []
+          : [
+              `${SKILL} does not run ${SCREENSHOT_RUN.join(', ')} in this order`,
+            ]),
+        ...(text.includes(DISK_LIMIT)
+          ? []
+          : [`${SKILL} builds without checking for 20 GB of free disk`]),
+        ...(text.includes('Read both screenshots')
+          ? []
+          : [`${SKILL} returns screenshots it did not read`]),
+      ];
+    },
+  },
+];
+
+function read(path: string): string {
+  return readFileSync(join(root, path), 'utf8');
+}
+
+let failed = 0;
+
+for (const { name, failures } of CASES) {
+  const found = failures();
+
+  if (found.length === 0) {
+    console.log(`ok - ${name}`);
+  } else {
+    failed += 1;
+    console.error(`not ok - ${name}`);
+
+    for (const failure of found) {
+      console.error(`  ${failure}`);
+    }
+  }
+}
+
+process.exit(failed === 0 ? 0 : 1);
