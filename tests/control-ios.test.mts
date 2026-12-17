@@ -42,7 +42,7 @@ const MANIFEST = 'plugins/forge/.claude-plugin/plugin.json';
 const SCREENSHOT_RUN = [
   '-derivedDataPath <worktree>/DerivedData',
   'xcrun simctl install <udid>',
-  'xcrun simctl launch <udid> <bundle-id> <argument>',
+  'xcrun simctl launch --terminate-running-process <udid> <bundle-id> <argument>',
   'xcrun simctl ui <udid> appearance light',
   'xcrun simctl io <udid> screenshot <shots>/<screen>-light.png',
   'xcrun simctl ui <udid> appearance dark',
@@ -239,6 +239,24 @@ const CASES: { name: string; failures: () => string[] }[] = [
         ? []
         : [
             `${SKILL} names the devices of two agents "${first}" and "${second}"`,
+          ];
+    },
+  },
+  {
+    name: 'Given the app already runs on another screen, when the agent launches it onto the named screen, then simctl ends the running copy first',
+    failures: () => {
+      const { calls, udid } = runSkill();
+      const launches = calls.filter(call => call[2] === 'launch');
+
+      return launches.length > 0 &&
+        launches.every(call => {
+          const flag = call.indexOf('--terminate-running-process');
+
+          return flag !== -1 && flag < call.indexOf(udid ?? '');
+        })
+        ? []
+        : [
+            `${SKILL} launches the app without --terminate-running-process before the device, so a running copy keeps its screen`,
           ];
     },
   },

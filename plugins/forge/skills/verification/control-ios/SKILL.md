@@ -41,10 +41,10 @@ xcrun simctl install <udid> <worktree>/DerivedData/Build/Products/Debug-iphonesi
 
 ## Open the named screen
 
-The named screen is the one the change touches. Launch the app straight onto it with a launch argument the app reads from [`ProcessInfo.processInfo.arguments`](https://developer.apple.com/documentation/foundation/processinfo/arguments).
+The named screen is the one the change touches. Launch the app straight onto it with a launch argument the app reads from [`ProcessInfo.processInfo.arguments`](https://developer.apple.com/documentation/foundation/processinfo/arguments). `--terminate-running-process` ends a copy that already runs, which would keep its screen.
 
 ```sh
-xcrun simctl launch <udid> <bundle-id> <argument>...
+xcrun simctl launch --terminate-running-process <udid> <bundle-id> <argument>...
 ```
 
 When the app reads no argument for that screen, add one that opens it behind `#if DEBUG`, so a release build ignores it, and name it in the reply as work the task did not name. A deep link through `xcrun simctl openurl` is no route, because iOS first asks `Open in "<app>"?` and `simctl` cannot confirm it.
