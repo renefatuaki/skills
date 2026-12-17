@@ -28,6 +28,15 @@ const SCREENSHOT_RUN = [
 const DISK_LIMIT =
   'With less than 20 GB free under `Avail`, do not start the build and report the shortage instead.';
 
+const ENGINEERING = 'plugins/forge/skills/workflow/engineering';
+
+const CORE = `${ENGINEERING}/references/core.md`;
+
+const SHIPPING_UI = '- Shipping UI / IDE / CLI →';
+
+const SWIFTUI_RULE =
+  'Every change to a SwiftUI view runs the `control-ios` skill as well, for its screenshots in light and dark mode.';
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given an iOS view change, when an agent runs the control-ios skill under verification/, then it drives the simulator and returns a screenshot of the named screen in light and in dark mode',
@@ -64,6 +73,28 @@ const CASES: { name: string; failures: () => string[] }[] = [
         ...(text.includes('Read both screenshots')
           ? []
           : [`${SKILL} returns screenshots it did not read`]),
+      ];
+    },
+  },
+  {
+    name: 'Given an iOS UI change, when the agent reaches the "Shipping UI" trigger of references/core.md, then it routes to control-ios, and the Ticket and Feature playbooks run control-ios for every change to a SwiftUI view',
+    failures: () => {
+      const trigger = read(CORE)
+        .split('\n')
+        .find(line => line.startsWith(SHIPPING_UI));
+
+      return [
+        ...(trigger?.includes('`control-ios` (iOS apps in the Simulator)')
+          ? []
+          : [
+              `"Shipping UI" in ${CORE} does not route an iOS app to control-ios`,
+            ]),
+        ...[
+          `${ENGINEERING}/playbooks/ticket.md`,
+          `${ENGINEERING}/playbooks/feature.md`,
+        ]
+          .filter(path => !read(path).includes(SWIFTUI_RULE))
+          .map(path => `${path} lacks "${SWIFTUI_RULE}"`),
       ];
     },
   },
