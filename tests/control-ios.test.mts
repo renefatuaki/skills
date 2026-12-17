@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -29,8 +30,8 @@ const SETTLE_SECONDS = 1;
 /** Matches the UDID `simctl create` prints for a new device. */
 const UDID = /[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/;
 
-/** What the stand-ins received in one run of the skill, and the UDID the agent read from create. */
-type Run = { calls: string[][]; udid: string | undefined };
+/** What the stand-ins received in one run of the skill, the UDID the agent read from create, and the images left in the shots folder. */
+type Run = { calls: string[][]; udid: string | undefined; shots: string[] };
 
 const SKILL_FOLDER = './skills/verification/control-ios';
 
@@ -260,6 +261,16 @@ const CASES: { name: string; failures: () => string[] }[] = [
           ];
     },
   },
+  {
+    name: 'Given a shots folder that does not exist yet, when the agent takes the screenshots, then both images are written',
+    failures: () => {
+      const { shots } = runSkill();
+
+      return ['detail-light.png', 'detail-dark.png']
+        .filter(image => !shots.includes(image))
+        .map(image => `${SKILL} leaves no ${image} in a new shots folder`);
+    },
+  },
 ];
 
 function read(path: string): string {
@@ -270,6 +281,7 @@ function read(path: string): string {
 function runSkill(): Run {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'control-ios-')));
   const log = join(scratch, 'calls.jsonl');
+  const shotsFolder = join(scratch, 'shots');
   const values = new Map([
     ['<device type>', 'iPhone 17'],
     ['<worktree>', join(scratch, 'worktree')],
@@ -278,7 +290,7 @@ function runSkill(): Run {
     ['<bundle-id>', 'dev.example.probe'],
     ['<argument>...', '-screen detail'],
     ['<screen>', 'detail'],
-    ['<shots>', join(scratch, 'shots')],
+    ['<shots>', shotsFolder],
   ]);
 
   writeFileSync(log, '');
@@ -318,9 +330,11 @@ function runSkill(): Run {
     .filter(line => line !== '')
     .map(line => JSON.parse(line));
 
+  const shots = existsSync(shotsFolder) ? readdirSync(shotsFolder) : [];
+
   rmSync(scratch, { recursive: true, force: true });
 
-  return { calls, udid: values.get('<udid>') };
+  return { calls, udid: values.get('<udid>'), shots };
 }
 
 /** Returns the device a stand-in call targets, or undefined for a call that takes none. */

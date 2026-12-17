@@ -54,6 +54,7 @@ When the app reads no argument for that screen, add one that opens it behind `#i
 Take the screenshots once the screen shows. `simctl ui` fades the running app into the new appearance, so wait 2 seconds after each switch.
 
 ```sh
+mkdir -p <shots>
 xcrun simctl ui <udid> appearance light
 sleep 2
 xcrun simctl io <udid> screenshot <shots>/<screen>-light.png
