@@ -20,10 +20,19 @@ const THRESHOLD =
 const PLAN_ITEMS =
   'a plan of three items: the files it touches, a line budget and one sentence on how the operator maintains the result.';
 
+const PLAN_INTERACTIVE =
+  'An interactive run puts the plan to the operator through AskUserQuestion before any code.';
+
+const PLAN_AUTO = 'An auto run asks nothing and puts the plan in its report.';
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given the Ticket and Feature playbooks, when a change touches infrastructure or expects a diff above 300 lines, then each names that threshold and the three plan items',
     failures: () => missing([TICKET, FEATURE], [THRESHOLD, PLAN_ITEMS]),
+  },
+  {
+    name: 'Given a plan, when the run is interactive, then the plan goes out through AskUserQuestion, and when the run is auto, then it goes into the report',
+    failures: () => missing([TICKET, FEATURE], [PLAN_INTERACTIVE, PLAN_AUTO]),
   },
 ];
 
