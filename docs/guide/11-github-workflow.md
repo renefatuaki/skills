@@ -106,7 +106,7 @@ GitHub closes an issue by the `Closes` keyword of a PR only when the PR merges i
 3. It removes the worktree of the PR's branch, the local branch and the branch on GitHub.
 4. It fast-forwards the main checkout when it is on `dev` or the default branch.
 
-A worktree with uncommitted changes to tracked files and a branch with commits the PR does not hold stay, and the reply says why, together with the issues the PR only refers to. When a folder outlives its worktree on files git cannot delete, the reply hands you one `! rm -rf` line to run.
+A worktree with uncommitted changes to tracked files and a branch with commits the PR does not hold stay, and the reply says why, together with the issues the PR only refers to. Removing a worktree deletes the build output inside it. When a folder outlives its worktree on files git cannot delete, the reply names it with the error git printed.
 
 ## Release dev to the default branch
 
