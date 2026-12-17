@@ -12,12 +12,12 @@ A change to an iOS view counts as done only with screenshots of it that you took
 Every agent drives a Simulator device of its own, so agents that run in parallel never share one. Create it named after the worktree, boot it, and fix the clock so images compare.
 
 ```sh
-xcrun simctl create "control-ios-$(basename "$(git rev-parse --show-toplevel)")" "<device type>"
+xcrun simctl create "control-ios-$(basename <worktree>)-$(uuidgen | cut -c1-8)" "<device type>"
 ```
 
 `<device type>` is the iPhone the task names, otherwise one from `xcrun simctl list devicetypes`, such as `"iPhone 17"`. Without a runtime, `create` picks the newest one the device type supports.
 
-`create` prints the UDID of the new device. Write it in place of `<udid>` in every later command, because a shell variable does not survive into the next Bash call. Never pass `booted`, which picks one of the booted devices, the user's or another agent's among them. Never drive, erase or delete a device you did not create.
+`create` prints the UDID of the new device. Write it in place of `<udid>` in every later command, because a shell variable does not survive into the next Bash call. Never address the device by its name, which `create` lets another device share. Never pass `booted`, which picks one of the booted devices, the user's or another agent's among them. Never drive, erase or delete a device you did not create.
 
 ```sh
 xcrun simctl bootstatus <udid> -b
@@ -62,7 +62,7 @@ sleep 2
 xcrun simctl io <udid> screenshot <shots>/<screen>-dark.png
 ```
 
-`<shots>` is a folder outside the worktree, such as the session's scratchpad, with the device's name in its path, so parallel agents never overwrite each other's images.
+`<shots>` is a folder outside the worktree, such as the session's scratchpad, with the UDID in its path, so parallel agents never overwrite each other's images.
 
 Read both screenshots. Check that each shows the named screen with the change, and that text and controls stay legible in dark mode. Take a screenshot again when it still shows the launch screen or the other appearance. Return both paths with what each shows.
 
