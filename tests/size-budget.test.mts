@@ -264,6 +264,20 @@ const CASES: { name: string; failures: () => string[] }[] = [
       }),
     ],
   },
+  {
+    name: 'Given a main checkout with 30 new lines at its top, 10 in a subfolder and a lockfile at its top, when the measurement runs from the subfolder, then it counts the 40 lines',
+    failures: () =>
+      miscounts([TICKET, FEATURE], 40, () => {
+        const clone = branchOffDev();
+
+        mkdirSync(join(clone, 'sub'));
+        writeLines(clone, 'feature.txt', 30);
+        writeLines(clone, 'sub/feature.txt', 10);
+        writeLines(clone, 'pnpm-lock.yaml', 25);
+
+        return join(clone, 'sub');
+      }),
+  },
 ];
 
 function read(path: string): string {
