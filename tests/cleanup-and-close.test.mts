@@ -10,6 +10,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const CLEANUP_MERGED = 'plugins/forge/skills/github/cleanup-merged/SKILL.md';
 
+const NEXT_STEPS = 'plugins/forge/skills/github/next-steps/SKILL.md';
+
 /** Phrases the operator types after a merge, which the description names so the skill loads without its slash command. */
 const CLEANUP_PHRASES = ['räum auf', 'gemergt', 'clean up'];
 
@@ -29,6 +31,18 @@ const CASES: { name: string; failures: () => string[] }[] = [
           phrase => `the description of ${CLEANUP_MERGED} lacks "${phrase}"`,
         ),
       ];
+    },
+  },
+  {
+    name: 'Given pull requests merged into dev, when next-steps runs, then it closes their issues and sets them to Done before it lists what is open',
+    failures: () => {
+      const steps = read(NEXT_STEPS).split('## Steps')[1];
+      const cleanup = steps.indexOf('Run the `cleanup-merged` skill');
+      const listing = steps.indexOf('scripts/next-steps.mts');
+
+      return cleanup !== -1 && cleanup < listing
+        ? []
+        : [`${NEXT_STEPS} lists before it runs the cleanup-merged skill`];
     },
   },
 ];
