@@ -30,6 +30,11 @@ const skillTexts = execFileSync(
   .split('\n')
   .filter(Boolean);
 
+const DISK_CHECK = 'Before a build, run `df -h ';
+
+const DISK_LIMIT =
+  'With less than 20 GB free under `Avail`, do not start the build and report the shortage instead.';
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given the Ticket playbook, the Feature playbook and the worker brief, when an agent builds, then each names <worktree>/DerivedData or the build folder of the stack as the only build output path',
@@ -92,6 +97,23 @@ const CASES: { name: string; failures: () => string[] }[] = [
           ...(text.includes('rm -rf') ? [`${path} names rm -rf`] : []),
         ];
       }),
+  },
+  {
+    name: 'Given a skill or playbook that builds, when an agent is about to build, then it checks free disk space and reports a shortage instead of starting when less than 20 GB are free',
+    failures: () =>
+      [
+        `${ENGINEERING}/playbooks/ticket.md`,
+        `${ENGINEERING}/playbooks/feature.md`,
+        `${ENGINEERING}/worker.md`,
+        'plugins/forge/skills/github/pull-request/SKILL.md',
+        'plugins/forge/skills/github/pull-request-review/SKILL.md',
+      ]
+        .filter(path => {
+          const text = read(path);
+
+          return !text.includes(DISK_CHECK) || !text.includes(DISK_LIMIT);
+        })
+        .map(path => `${path} builds without checking for 20 GB of free disk`),
   },
 ];
 

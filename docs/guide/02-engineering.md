@@ -117,7 +117,7 @@ If you run several agents against one repository on one computer, they will figh
 /engineering new task. branch off <base> in a fresh worktree, then port the parser change there.
 ```
 
-Each task in its own branch and worktree means no agent stomps another's files. Worktrees cost disk and machine resources, so a laptop runs only a handful at once. The [Ticket playbook](../../plugins/forge/skills/workflow/engineering/playbooks/ticket.md) already works in its own worktree, so mostly you only say this when a specific base or location matters.
+Each task in its own branch and worktree means no agent stomps another's files. Worktrees cost disk and machine resources, so a laptop runs only a handful at once. A build writes its output into the worktree it builds, Xcode into `<worktree>/DerivedData`, so removing the worktree frees it. An agent starts no build with less than 20 GB of free disk and reports the shortage instead. The [Ticket playbook](../../plugins/forge/skills/workflow/engineering/playbooks/ticket.md) already works in its own worktree, so mostly you only say this when a specific base or location matters.
 
 Worktrees accumulate. When disk gets tight, ask:
 
