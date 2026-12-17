@@ -30,6 +30,10 @@ const skillTexts = execFileSync(
   .split('\n')
   .filter(Boolean);
 
+const IGNORE_CHECK = '`git check-ignore -q ';
+
+const LOCAL_EXCLUDE = '`$(git rev-parse --git-common-dir)/info/exclude`';
+
 const DISK_CHECK = 'Before a build, run `df -h ';
 
 const DISK_LIMIT =
@@ -54,6 +58,21 @@ const CASES: { name: string; failures: () => string[] }[] = [
         })
         .map(
           path => `${path} lacks "${OUTPUT_RULE}" with <worktree>/DerivedData`,
+        ),
+  },
+  {
+    name: 'Given a repository whose .gitignore does not ignore the build folder, when an agent builds into the worktree, then it adds the folder to the local exclude file so the worktree stays clean for git worktree remove',
+    failures: () =>
+      skillTexts
+        .filter(path => read(path).includes(OUTPUT_RULE))
+        .filter(path => {
+          const text = read(path);
+
+          return !text.includes(IGNORE_CHECK) || !text.includes(LOCAL_EXCLUDE);
+        })
+        .map(
+          path =>
+            `${path} builds into the worktree without adding an unignored build folder to ${LOCAL_EXCLUDE}`,
         ),
   },
   {
