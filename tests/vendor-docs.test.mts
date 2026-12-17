@@ -13,7 +13,17 @@ const CORE = 'plugins/forge/skills/workflow/engineering/references/core.md';
 const DOCS_RULE =
   'A platform or vendor API, service or tool the task touches → read its official documentation, at its latest stable version, before the first design or answer.';
 
+const LINK_RULE =
+  'A claim about a platform or vendor API, a vendor recommendation, a menu path or a command carries the link of the official page it was read from, or the label "not looked up".';
+
+const DEVIATION_RULE =
+  "A reply that recommends an approach for a platform or vendor API links the page it follows and names a deviation from the vendor's recommendation in its first line.";
+
 const core = readFileSync(join(root, CORE), 'utf8');
+
+const replyStart = core.indexOf('## Writing the reply');
+
+const replySection = core.slice(replyStart, core.indexOf('\n## ', replyStart));
 
 const CASES: { name: string; failures: () => string[] }[] = [
   {
@@ -30,6 +40,13 @@ const CASES: { name: string; failures: () => string[] }[] = [
             ]),
       ];
     },
+  },
+  {
+    name: "Given a reply that recommends an approach for a platform or vendor API, when the agent writes it, then it links the page it follows or labels the claim not looked up, and names a deviation from the vendor's recommendation in its first line",
+    failures: () =>
+      [LINK_RULE, DEVIATION_RULE]
+        .filter(rule => !replySection.includes(rule))
+        .map(rule => `Writing the reply in ${CORE} lacks "${rule}"`),
   },
 ];
 
