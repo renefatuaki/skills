@@ -19,6 +19,9 @@ const LINK_RULE =
 const DEVIATION_RULE =
   "A reply that recommends an approach for a platform or vendor API links the page it follows and names a deviation from the vendor's recommendation in its first line.";
 
+const COMMAND_RULE =
+  'A command or menu path handed to the operator was run or checked against its official page first, and holds no placeholder.';
+
 const core = readFileSync(join(root, CORE), 'utf8');
 
 const replyStart = core.indexOf('## Writing the reply');
@@ -47,6 +50,13 @@ const CASES: { name: string; failures: () => string[] }[] = [
       [LINK_RULE, DEVIATION_RULE]
         .filter(rule => !replySection.includes(rule))
         .map(rule => `Writing the reply in ${CORE} lacks "${rule}"`),
+  },
+  {
+    name: 'Given a command or menu path handed to the operator, when the agent writes the reply, then it was run or checked first and holds no placeholder',
+    failures: () =>
+      replySection.includes(COMMAND_RULE)
+        ? []
+        : [`Writing the reply in ${CORE} lacks "${COMMAND_RULE}"`],
   },
 ];
 
