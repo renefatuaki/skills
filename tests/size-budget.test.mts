@@ -46,6 +46,18 @@ const BUDGET_STOP =
 const MAIN_THREAD_MEASURES =
   'After it integrates each diff, the main thread measures and stops the same way.';
 
+const GO_ON =
+  'When the operator says go on, the budget becomes the diff plus the lines the report expects for what is left, unless the operator names another.';
+
+const PLAN_ON_ISSUE =
+  'Post the plan on the issue, in the design comment when there is one.';
+
+const BUDGET_ON_ISSUE =
+  'Post the new budget on the issue. An auto run goes to step 13 as Blocked, and its comment proposes that budget.';
+
+const RESUME_BUDGET =
+  "Step 7 keeps a design and a plan the issue's comments already hold, with the newest budget they name,";
+
 const NO_RELEASE =
   'For an app that has no release, write no migration or compatibility code for older installs.';
 
@@ -110,6 +122,13 @@ const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given criteria built in parallel, when the main thread integrates each diff, then it measures the whole change and stops at 150 % of the budget the same way',
     failures: () => missing([TICKET, FEATURE], [MAIN_THREAD_MEASURES]),
+  },
+  {
+    name: 'Given a builder stopped at 150 % of the budget, when the operator says go on, then the budget becomes the diff plus what is left, and a resumed Ticket run reads the plan and the newest budget from the issue',
+    failures: () => [
+      ...missing([TICKET, FEATURE], [GO_ON]),
+      ...missing([TICKET], [PLAN_ON_ISSUE, BUDGET_ON_ISSUE, RESUME_BUDGET]),
+    ],
   },
   {
     name: 'Given an app that has no release, when a runner builds a change, then the Ticket and Feature playbooks tell it to write no migration or compatibility code for older installs',
