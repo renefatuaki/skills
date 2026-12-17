@@ -1,0 +1,5 @@
+---
+"forge": minor
+---
+
+The seat of the default panels from another family takes turns between Codex and Antigravity from one spawn to the next, because Codex has the larger quota and the one of Antigravity runs out fast. A role in `~/.claude/rules/models.md` takes a rotating entry, Codex and Antigravity entries joined with ` | `, such as `codex:astra/xhigh | antigravity:neon/xhigh`, alone or in a panel. Before each spawn the new `rotate-slot.mts` script of the engineering skill picks the alternative whose family did not run last and records the family in `~/.claude/forge/rotate-slot.json`, one record for every role, session and project. An alternative that cannot start hands the seat to the next one, and the seat runs on Claude only when none can. The panels of `arena` and `interrogate`, the arena cross-judge pool and the second opinion of the engineering skill default to that entry. `/setup-models` writes it, explains it in the rule's header and asks for the Codex minimum and the Antigravity minimum.

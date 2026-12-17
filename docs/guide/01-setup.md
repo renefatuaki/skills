@@ -32,7 +32,7 @@ You only override what you care about. A role with no line in the rule keeps the
 
 Set a role to `inherit` and the subagent runs on your session's own model. For a panel role the value is a list, and one subagent runs per entry, so the list length sets the panel size. Setup also configures `swarm workers`, the default model for every `/swarm` worker unless a race names a model for each arm.
 
-Antigravity is the third family next to Claude and Codex, and the default panels of `/arena` and `/interrogate` hold one Antigravity seat. Without the plugin that seat runs on a Claude model. It runs through the `antigravity` plugin of the same marketplace, the way Codex runs through the `codex` plugin. Install it and check the `agy` CLI.
+Antigravity is the third family next to Claude and Codex. The default panels of `/arena` and `/interrogate` hold one seat with the value `codex:astra/xhigh | antigravity:neon/xhigh`, which takes turns between Codex and Antigravity from one spawn to the next. The turn holds across roles, sessions and projects, so Antigravity's small quota lasts longer. When the family whose turn it is cannot run, the seat takes the other one. Without both plugins that seat runs on a Claude model. It runs through the `antigravity` plugin of the same marketplace, the way Codex runs through the `codex` plugin. Install it and check the `agy` CLI.
 
 ```text
 /plugin install antigravity --marketplace renefatuaki/skills

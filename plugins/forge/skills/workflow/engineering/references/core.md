@@ -92,11 +92,11 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 - Code, prose, and judgment: `opus/xhigh`.
 - Trivial mechanical edits: `opus/high`.
-- Diverse review and design panels: one runner each on `fable/high`, `opus/high`, and `antigravity:neon/xhigh`.
+- Diverse review and design panels: one runner each on `fable/high`, `opus/high`, and `codex:astra/xhigh | antigravity:neon/xhigh`.
 
 **Fable is an exception.** It runs outside a panel only in a role whose line or default names it, when the user named it for this task, or when two `opus/xhigh` runs of the same brief failed its check. Say which. Difficulty alone never qualifies.
 
-**A second opinion from another family** is a Codex slot (`subagent_type: "codex:codex-rescue"`, per `references/model-roles.md`) or an Antigravity slot (`subagent_type: "antigravity:antigravity-rescue"`, per the same file), falling back to a different Claude model when the run fails.
+**A second opinion from another family** is a Codex slot (`subagent_type: "codex:codex-rescue"`, per `references/model-roles.md`) or an Antigravity slot (`subagent_type: "antigravity:antigravity-rescue"`, per the same file), falling back to a different Claude model when the run fails. It runs the rotating entry `codex:astra/xhigh | antigravity:neon/xhigh`, so its family takes turns with every other rotating seat.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 

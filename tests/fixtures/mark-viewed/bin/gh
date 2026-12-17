@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+
+// Stands in for gh with the pull request of the JSON file FAKE_GH_STATE names, marks or unmarks a file as viewed when the API is asked to and logs each call with the token it carried to FAKE_GH_LOG.
+
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+
+const statePath = process.env.FAKE_GH_STATE;
+const state = JSON.parse(readFileSync(statePath, 'utf8'));
+const args = process.argv.slice(2);
+const fields = Object.fromEntries(
+  args
+    .filter((_, index) => args[index - 1] === '-f')
+    .map(field => [field.slice(0, field.indexOf('=')), field.slice(field.indexOf('=') + 1)]),
+);
+
+appendFileSync(
+  process.env.FAKE_GH_LOG,
+  `${JSON.stringify({ args, token: process.env.GH_TOKEN ?? null })}\n`,
+);
+
+if (args[0] === 'pr' && args[1] === 'view') {
+  reply({ id: state.id });
+} else if (args[0] === 'api' && fields.query?.startsWith('query')) {
+  reply([
+    {
+      data: {
+        node: {
+          files: {
+            nodes: state.files,
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      },
+    },
+  ]);
+} else if (args[0] === 'api' && fields.query?.startsWith('mutation')) {
+  const paths = Object.entries(fields)
+    .filter(([name]) => name.startsWith('path'))
+    .map(([, path]) => path);
+
+  const viewedState = fields.query.includes('unmarkFileAsViewed') ? 'UNVIEWED' : 'VIEWED';
+
+  for (const file of state.files) {
+    if (paths.includes(file.path)) {
+      file.viewerViewedState = viewedState;
+    }
+  }
+
+  writeFileSync(statePath, JSON.stringify(state));
+  reply({ data: {} });
+} else {
+  process.stderr.write(`unknown command: gh ${args.join(' ')}\n`);
+  process.exit(1);
+}
+
+function reply(payload) {
+  process.stdout.write(JSON.stringify(payload));
+}
