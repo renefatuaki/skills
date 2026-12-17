@@ -1,8 +1,17 @@
 #!/usr/bin/env node
 
 // Reads the Ticket and Feature playbooks and fails when one lets a runner build infrastructure or a large change without a plan and a line budget.
+// Runs the measurement command each playbook names in throwaway git repositories, each with a bare origin, and compares the lines it counts with the lines the change holds.
 
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,6 +46,25 @@ const BUDGET_STOP =
 const NO_RELEASE =
   'For an app that has no release, write no migration or compatibility code for older installs.';
 
+/** Matches the measurement command a playbook names in a code span. */
+const MEASUREMENT = /insertions plus deletions that `([^`]+)` prints/;
+
+/** Holds every throwaway repository, and an empty global git config so the user's own config never reaches git. */
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'size-budget-')));
+const gitConfig = join(scratch, 'gitconfig');
+
+writeFileSync(gitConfig, '');
+
+const GIT_ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: gitConfig,
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.com',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.com',
+};
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given the Ticket and Feature playbooks, when a change touches infrastructure or expects a diff above 300 lines, then each names that threshold and the three plan items',
@@ -57,6 +85,18 @@ const CASES: { name: string; failures: () => string[] }[] = [
     name: 'Given an app that has no release, when a runner builds a change, then the Ticket and Feature playbooks tell it to write no migration or compatibility code for older installs',
     failures: () => missing([TICKET, FEATURE], [NO_RELEASE]),
   },
+  {
+    name: 'Given a branch of 40 lines and 500 lines that land on its base after it branched off, when the measurement runs, then it counts the 40 lines of the branch',
+    failures: () =>
+      miscounts([TICKET, FEATURE], 40, () => {
+        const clone = branchOffDev();
+
+        landOnDev(clone, 'other.txt', 500);
+        writeLines(clone, 'feature.txt', 40);
+
+        return clone;
+      }),
+  },
 ];
 
 function read(path: string): string {
@@ -71,6 +111,94 @@ function missing(paths: string[], phrases: string[]): string[] {
       .filter(phrase => !text.includes(phrase))
       .map(phrase => `${path} lacks "${phrase}"`);
   });
+}
+
+/** Runs the measurement command of each playbook in a repository of its own and names each playbook whose count differs from the expected lines. */
+function miscounts(
+  paths: string[],
+  expected: number,
+  repository: () => string,
+): string[] {
+  return paths.flatMap(path => {
+    const command = MEASUREMENT.exec(read(path))?.[1];
+
+    if (command === undefined) {
+      return [`${path} names no measurement command`];
+    }
+
+    const { status, stdout, stderr } = runMeasurement(repository(), command);
+
+    if (status !== 0) {
+      return [`${path} measurement exits ${status}: ${stderr.trim()}`];
+    }
+
+    const counted = changedLines(stdout);
+
+    return counted === expected
+      ? []
+      : [`${path} counts ${counted} lines, the change holds ${expected}`];
+  });
+}
+
+function runMeasurement(cwd: string, command: string) {
+  return spawnSync('/bin/sh', ['-c', command.replaceAll('<base>', 'dev')], {
+    cwd,
+    encoding: 'utf8',
+    env: GIT_ENV,
+  });
+}
+
+/** Adds the insertions and deletions of a `git diff --shortstat` line. */
+function changedLines(shortstat: string): number {
+  return [...shortstat.matchAll(/(\d+) (?:insertion|deletion)/g)].reduce(
+    (sum, [, count]) => sum + Number(count),
+    0,
+  );
+}
+
+/** Creates an origin whose `dev` holds one commit and a clone on a branch off `origin/dev`, and returns the clone. */
+function branchOffDev(): string {
+  const folder = mkdtempSync(join(scratch, 'repository-'));
+  const origin = join(folder, 'origin.git');
+  const clone = join(folder, 'clone');
+
+  git(folder, 'init', '--quiet', '--bare', '--initial-branch=dev', origin);
+  git(folder, 'init', '--quiet', '--initial-branch=dev', clone);
+  git(clone, 'remote', 'add', 'origin', origin);
+  writeLines(clone, 'app.txt', 50);
+  git(clone, 'add', '.');
+  git(clone, 'commit', '--quiet', '--message', 'init');
+  git(clone, 'push', '--quiet', 'origin', 'dev');
+  git(clone, 'switch', '--quiet', '--create', 'feat/1-x', 'origin/dev');
+
+  return clone;
+}
+
+/** Pushes a commit of another branch onto `origin/dev` and fetches it, as when another pull request merges. */
+function landOnDev(clone: string, file: string, count: number): void {
+  const other = mkdtempSync(join(scratch, 'other-'));
+
+  git(clone, 'worktree', 'add', '--quiet', '--detach', other, 'origin/dev');
+  writeLines(other, file, count);
+  git(other, 'add', '.');
+  git(other, 'commit', '--quiet', '--message', 'other');
+  git(other, 'push', '--quiet', 'origin', 'HEAD:dev');
+  git(clone, 'fetch', '--quiet', 'origin');
+}
+
+function writeLines(folder: string, file: string, count: number): void {
+  const lines = Array.from({ length: count }, (_, index) => `line ${index}`);
+
+  writeFileSync(join(folder, file), `${lines.join('\n')}\n`);
+}
+
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: GIT_ENV,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
 }
 
 let failed = 0;
@@ -89,5 +217,7 @@ for (const { name, failures } of CASES) {
     }
   }
 }
+
+rmSync(scratch, { recursive: true, force: true });
 
 process.exit(failed === 0 ? 0 : 1);
