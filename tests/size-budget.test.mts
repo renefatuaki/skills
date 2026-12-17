@@ -86,6 +86,16 @@ const CASES: { name: string; failures: () => string[] }[] = [
     failures: () => missing([TICKET, FEATURE], [THRESHOLD, PLAN_ITEMS]),
   },
   {
+    name: 'Given a bug or refactoring ticket that changes infrastructure or expects a diff above 300 lines, when step 7 runs without the architect skill, then it still ends with the plan',
+    failures: () =>
+      missing(
+        [TICKET],
+        [
+          `Whatever its label, when the ticket ${THRESHOLD}, step 7 also ends with ${PLAN_ITEMS}`,
+        ],
+      ),
+  },
+  {
     name: 'Given a plan, when the run is interactive, then the plan goes out through AskUserQuestion, and when the run is auto, then it goes into the report',
     failures: () => missing([TICKET, FEATURE], [PLAN_INTERACTIVE, PLAN_AUTO]),
   },
