@@ -25,6 +25,15 @@ const PLAN_INTERACTIVE =
 
 const PLAN_AUTO = 'An auto run asks nothing and puts the plan in its report.';
 
+const TICKET_BRIEF =
+  'the line budget of step 7 and the base when step 7 wrote a plan';
+
+const FEATURE_BRIEF =
+  'The brief names the line budget of step 2 when step 2 wrote a plan.';
+
+const BUDGET_STOP =
+  'reaches 150 % of the budget, and reports the diff and what is left instead of continuing.';
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given the Ticket and Feature playbooks, when a change touches infrastructure or expects a diff above 300 lines, then each names that threshold and the three plan items',
@@ -33,6 +42,13 @@ const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given a plan, when the run is interactive, then the plan goes out through AskUserQuestion, and when the run is auto, then it goes into the report',
     failures: () => missing([TICKET, FEATURE], [PLAN_INTERACTIVE, PLAN_AUTO]),
+  },
+  {
+    name: 'Given a plan, when a runner gets its brief, then the brief names the line budget, and when its diff reaches 150 % of the budget, then the runner stops and reports',
+    failures: () => [
+      ...missing([TICKET], [TICKET_BRIEF, BUDGET_STOP]),
+      ...missing([FEATURE], [FEATURE_BRIEF, BUDGET_STOP]),
+    ],
   },
 ];
 
