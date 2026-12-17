@@ -5,6 +5,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -105,6 +106,24 @@ const CASES: { name: string; failures: () => string[] }[] = [
       ...missing([TICKET], [TICKET_BRIEF, BUDGET_STOP]),
       ...missing([FEATURE], [FEATURE_BRIEF, BUDGET_STOP]),
     ],
+  },
+  {
+    name: 'Given a branch of 40 lines of code and the lockfiles of npm, pnpm, Yarn, Cargo, Terraform and Swift, when the measurement runs, then it counts the 40 lines of code',
+    failures: () =>
+      miscounts([TICKET, FEATURE], 40, () => {
+        const clone = branchOffDev();
+
+        writeLines(clone, 'feature.txt', 40);
+        writeLines(clone, 'pnpm-lock.yaml', 315);
+        writeLines(clone, 'package-lock.json', 100);
+        mkdirSync(join(clone, 'packages', 'app'), { recursive: true });
+        writeLines(clone, 'packages/app/yarn.lock', 50);
+        writeLines(clone, 'Cargo.lock', 25);
+        writeLines(clone, '.terraform.lock.hcl', 30);
+        writeLines(clone, 'Package.resolved', 20);
+
+        return clone;
+      }),
   },
   {
     name: 'Given a ticket worktree with a staged change of 10 lines and an untracked file of 20 lines, when the measurement runs, then it counts 30 lines and git status reads as before',
