@@ -34,6 +34,9 @@ const FEATURE_BRIEF =
 const BUDGET_STOP =
   'reaches 150 % of the budget, and reports the diff and what is left instead of continuing.';
 
+const NO_RELEASE =
+  'For an app that has no release, write no migration or compatibility code for older installs.';
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given the Ticket and Feature playbooks, when a change touches infrastructure or expects a diff above 300 lines, then each names that threshold and the three plan items',
@@ -49,6 +52,10 @@ const CASES: { name: string; failures: () => string[] }[] = [
       ...missing([TICKET], [TICKET_BRIEF, BUDGET_STOP]),
       ...missing([FEATURE], [FEATURE_BRIEF, BUDGET_STOP]),
     ],
+  },
+  {
+    name: 'Given an app that has no release, when a runner builds a change, then the Ticket and Feature playbooks tell it to write no migration or compatibility code for older installs',
+    failures: () => missing([TICKET, FEATURE], [NO_RELEASE]),
   },
 ];
 
