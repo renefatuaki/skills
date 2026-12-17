@@ -1,5 +1,16 @@
 # forge
 
+## 1.20.0
+
+### Minor Changes
+
+- 3466360: The `pull-request` skill marks the files you do not need to read as viewed on GitHub after every push, under your own login, so a pull request with many changed files shows you only code, design and the instructions of skills and agents. Its new `mark-viewed.mts` script marks tests, documentation, lockfiles, changesets and generated files, plus a file the skill names whose diff is only a rename, a move or formatting. The Notes for the reviewer list the marked files in a collapsed block.
+- 50f7d77: The seat of the default panels from another family takes turns between Codex and Antigravity from one spawn to the next, because Codex has the larger quota and the one of Antigravity runs out fast. A role in `~/.claude/rules/models.md` takes a rotating entry, Codex and Antigravity entries joined with ` | `, such as `codex:astra/xhigh | antigravity:neon/xhigh`, alone or in a panel. Before each spawn the new `rotate-slot.mts` script of the engineering skill picks the alternative whose family did not run last and records the family in `~/.claude/forge/rotate-slot.json`, one record for every role, session and project. An alternative that cannot start hands the seat to the next one, and the seat runs on Claude only when none can. The panels of `arena` and `interrogate`, the arena cross-judge pool and the second opinion of the engineering skill default to that entry. `/setup-models` writes it, explains it in the rule's header and asks for the Codex minimum and the Antigravity minimum.
+
+### Patch Changes
+
+- 245079d: The prompt optimizer no longer adds a progress line under its button in the desktop app while it rewrites the draft, so the row above the prompt keeps its height. The button still shows that a run is in progress.
+
 ## 1.19.0
 
 ### Minor Changes
