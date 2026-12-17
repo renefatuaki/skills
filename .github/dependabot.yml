@@ -7,6 +7,8 @@ updates:
   - package-ecosystem: npm
     # Location of package manifests.
     directory: /
+    # Branch the version updates open against, so they reach dev before a release. Security updates still open against the default branch.
+    target-branch: dev
     # How often to check for updates.
     schedule:
       interval: weekly
