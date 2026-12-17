@@ -2,6 +2,7 @@
 
 // Reads the skill texts and fails when one lets a build write its output outside the worktree it builds.
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,22 @@ const ENGINEERING = 'plugins/forge/skills/workflow/engineering';
 
 const OUTPUT_RULE =
   'A build writes its output only into the worktree it builds';
+
+/** Matches a scratchpad or temporary folder, which the session's scratchpad lives in. */
+const SCRATCH_FOLDER = /scratchpad|\/tmp\b|TMPDIR/i;
+
+/** Matches a build instruction or an Xcode build folder. */
+const BUILD = /\bbuild(s|ing)?\b|DerivedData|xcodebuild/i;
+
+const DERIVED_DATA_PATH = /-derivedDataPath\s+(\S+)/g;
+
+const skillTexts = execFileSync(
+  'git',
+  ['ls-files', ':(glob)plugins/*/skills/**/*.md'],
+  { cwd: root, encoding: 'utf8' },
+)
+  .split('\n')
+  .filter(Boolean);
 
 const CASES: { name: string; failures: () => string[] }[] = [
   {
@@ -33,6 +50,29 @@ const CASES: { name: string; failures: () => string[] }[] = [
         .map(
           path => `${path} lacks "${OUTPUT_RULE}" with <worktree>/DerivedData`,
         ),
+  },
+  {
+    name: 'Given every skill and playbook, when an agent reads where to build, then none tells it to build into the scratchpad',
+    failures: () =>
+      skillTexts.flatMap(path =>
+        read(path)
+          .split('\n')
+          .flatMap((line, index) => {
+            const location = `${path}:${index + 1}`;
+            const outsidePaths = [...line.matchAll(DERIVED_DATA_PATH)]
+              .map(([, folder]) => folder)
+              .filter(folder => !folder.startsWith('<worktree>/'));
+
+            return [
+              ...(SCRATCH_FOLDER.test(line) && BUILD.test(line)
+                ? [`${location} builds into a scratch folder`]
+                : []),
+              ...outsidePaths.map(
+                folder => `${location} builds into ${folder}, not the worktree`,
+              ),
+            ];
+          }),
+      ),
   },
 ];
 
