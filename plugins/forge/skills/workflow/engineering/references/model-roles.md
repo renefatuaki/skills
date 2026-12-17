@@ -8,7 +8,7 @@ Every skill of this plugin that spawns a subagent names a **role** and a **defau
 
 ```
 swarm workers: opus/high
-interrogate reviewers: fable/high, opus/high, antigravity:neon/xhigh
+interrogate reviewers: fable/high, opus/high, codex:astra/xhigh | antigravity:neon/xhigh
 ```
 
 The line `codex minimum: <percent>%`, such as `codex minimum: 20%`, is no role. It sets how much usage a Codex slot needs left, and **Codex slots** reads it. The line `antigravity minimum: <percent>%`, such as `antigravity minimum: 20%`, is no role either. It sets how much usage an Antigravity slot needs left, and **Antigravity slots** reads it. The line `effort: fixed` or `effort: adaptive` is no role either. **Effort mode** reads it.
@@ -24,14 +24,15 @@ A missing file or a missing line means the role uses the default the skill names
 | `inherit` | omit `model` and `effort`. This plugin's agents and `general-purpose` carry no model default, so the subagent runs on the parent session's model. |
 | `codex:<model>/<effort>`, such as `codex:astra/xhigh` | a Codex slot. Follow **Codex slots** below, with the effort adjusted per **Effort mode** when the entry is adaptive. |
 | `antigravity:<model>/<effort>`, such as `antigravity:neon/high` | an Antigravity slot. Follow **Antigravity slots** below, with the effort adjusted per **Effort mode** when the entry is adaptive. |
+| two or more Codex and Antigravity entries joined with ` \| `, such as `codex:astra/xhigh \| antigravity:neon/xhigh` | a rotating entry, one seat whose spawns take turns between its alternatives. Follow **Rotating entries** below. |
 
 Models are `haiku`, `sonnet`, `opus`, and `fable`. Codex models are `luna`, `sol`, and `astra`. Efforts, strongest first, are `xhigh`, `high`, `medium`, `low`. No role runs above `xhigh`. A Codex slot takes `xhigh`, `high`, `medium`, `low`, `minimal`, or `none`. A Codex entry always names its model and its effort. The Codex CLI gives each model a full name with its version, such as `gpt-6-astra`, and **Codex slots** resolves it. Antigravity models are `flash`, `hydrogen`, `argon`, `neon`, and `carbon`, ascending by strength. An Antigravity entry takes every effort of the ladder. The Antigravity CLI lists each Gemini model as slugs with its version and effort, such as `gemini-3.8-flash-high`, and a model lists only some efforts, so **Antigravity slots** resolves the nearest one. An Antigravity entry always names its model and its effort. If the `Agent` tool rejects an effort for a model, use the strongest effort it accepts and say so. If it rejects a model, use the skill's default and say so.
 
-A panel role (arena runners, arena cross-judge pool, interrogate reviewers) holds a comma-separated list. One subagent runs per entry of `arena runners` and `interrogate reviewers`, `inherit`, Codex and Antigravity entries included, so the list length sets the panel size. Arena runs one judge from `arena cross-judge pool`.
+A panel role (arena runners, arena cross-judge pool, interrogate reviewers) holds a comma-separated list. One subagent runs per entry of `arena runners` and `interrogate reviewers`, `inherit`, Codex, Antigravity and rotating entries included, so the list length sets the panel size. Arena runs one judge from `arena cross-judge pool`.
 
 ## Effort mode
 
-The line `effort: fixed` or `effort: adaptive` sets the mode of every entry. Without the line the mode is `fixed`. An entry whose effort ends in `~`, such as `sonnet/high~`, is adaptive. An entry whose effort ends in `=`, such as `opus/xhigh=`, is fixed. In a panel each entry carries its own mark. Strip the mark before the effort reaches the `Agent` tool or the `--effort` flag of a Codex or an Antigravity slot.
+The line `effort: fixed` or `effort: adaptive` sets the mode of every entry. Without the line the mode is `fixed`. An entry whose effort ends in `~`, such as `sonnet/high~`, is adaptive. An entry whose effort ends in `=`, such as `opus/xhigh=`, is fixed. In a panel each entry carries its own mark, and in a rotating entry each alternative does. Strip the mark before the effort reaches the `Agent` tool or the `--effort` flag of a Codex or an Antigravity slot.
 
 A task of the engineering skill whose prompt holds `effort:adaptive` or `effort:fixed` uses that mode in place of the line, as step 5 of that skill's `SKILL.md` says. Name that mode in every delegate's brief, so the delegate's own spawns use it. A mark beats the task's mode, and the task's mode beats the line.
 
@@ -41,11 +42,11 @@ A fixed entry spawns with exactly its effort.
 
 ## Code model
 
-The code roles are `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, and `swarm workers`. `/setup-models` sets their model with one question. A task of the engineering skill whose prompt holds `model:sonnet`, `model:opus`, or `model:fable` runs every code role on that model in place of the model of its line or default, as step 5 of that skill's `SKILL.md` says. The effort stays that of the line or default, its mark included. An `inherit` entry, a Codex entry, an Antigravity entry, and a swarm arm that names its own model keep their value. Name that model in every delegate's brief, so the delegate's own spawns use it. Every other role keeps its model.
+The code roles are `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, and `swarm workers`. `/setup-models` sets their model with one question. A task of the engineering skill whose prompt holds `model:sonnet`, `model:opus`, or `model:fable` runs every code role on that model in place of the model of its line or default, as step 5 of that skill's `SKILL.md` says. The effort stays that of the line or default, its mark included. An `inherit` entry, a Codex entry, an Antigravity entry, a rotating entry, and a swarm arm that names its own model keep their value. Name that model in every delegate's brief, so the delegate's own spawns use it. Every other role keeps its model.
 
 ## Model families
 
-Panels and cross-judges reason about families. `haiku`, `sonnet`, `opus`, `fable`, and `inherit` are the `claude` family. Every Codex entry is the `codex` family. Every Antigravity entry is the `antigravity` family. A panel gets its diversity from mixing families and, within the `claude` family, from mixing Fable with another Claude model. One Claude model at two efforts still counts once. The arena cross-judge goes by vendor, and a family is a vendor. It never comes from the vendor of the parent session, so a session on a Claude model takes its judge from the `codex` or the `antigravity` family. A judge slot that cannot run does not fall back to a Claude model. Arena takes the next entry from another vendor or skips the judge.
+Panels and cross-judges reason about families. `haiku`, `sonnet`, `opus`, `fable`, and `inherit` are the `claude` family. Every Codex entry is the `codex` family. Every Antigravity entry is the `antigravity` family. A rotating entry is the family of the alternative it runs for that spawn. A panel gets its diversity from mixing families and, within the `claude` family, from mixing Fable with another Claude model. One Claude model at two efforts still counts once. The arena cross-judge goes by vendor, and a family is a vendor. It never comes from the vendor of the parent session, so a session on a Claude model takes its judge from the `codex` or the `antigravity` family. A judge slot that cannot run does not fall back to a Claude model. Arena takes the next entry from another vendor or skips the judge.
 
 ## Codex slots
 
@@ -92,6 +93,14 @@ An Antigravity entry runs the slot through Google Antigravity using the `antigra
    - A read-only slot that failed with `Antigravity changed files:` leaves the files as they are, because the run cannot tell what Antigravity wrote from the work of the user. Name the paths in the skill's report, so the user reviews them.
 
 The fallback keeps the panel the same size and each slot's rank. It does not keep it diverse, so say that the panel ran single-family.
+
+## Rotating entries
+
+A rotating entry fills one seat, alone or as one entry of a panel, and its spawns take turns between the families of its alternatives.
+
+1. Before each spawn of the seat, run `node ${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/scripts/rotate-slot.mts <alternative>...`, with each alternative as one argument. It prints the alternative to run, the first whose family differs from the family it printed last, and records that family in `~/.claude/forge/rotate-slot.json`. One record serves every role, session and project.
+2. Run that alternative as a Codex slot or an Antigravity slot.
+3. When its check before the run fails, or an earlier slot of the same run hit that family's usage limit, take the next alternative of the entry. The seat falls back to Claude per step 6 of the printed alternative's slot only when every alternative failed. Name in the skill's report each alternative that could not run and why.
 
 ## Isolation
 
