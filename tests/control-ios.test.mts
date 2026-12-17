@@ -37,6 +37,9 @@ const SHIPPING_UI = '- Shipping UI / IDE / CLI →';
 const SWIFTUI_RULE =
   'Every change to a SwiftUI view runs the `control-ios` skill as well, for its screenshots in light and dark mode.';
 
+const SCREENSHOT_REPLY =
+  'A reply about a change to a view names the path of each screenshot of it that you took and read, or says in its first line that the change was not seen and why.';
+
 const CASES: { name: string; failures: () => string[] }[] = [
   {
     name: 'Given an iOS view change, when an agent runs the control-ios skill under verification/, then it drives the simulator and returns a screenshot of the named screen in light and in dark mode',
@@ -96,6 +99,21 @@ const CASES: { name: string; failures: () => string[] }[] = [
           .filter(path => !read(path).includes(SWIFTUI_RULE))
           .map(path => `${path} lacks "${SWIFTUI_RULE}"`),
       ];
+    },
+  },
+  {
+    name: 'Given a reply about a view change, when the agent writes it, then it shows the screenshot path, or says in its first line that the change was not seen and why',
+    failures: () => {
+      const core = read(CORE);
+      const replyStart = core.indexOf('## Writing the reply');
+      const replySection = core.slice(
+        replyStart,
+        core.indexOf('\n## ', replyStart),
+      );
+
+      return replySection.includes(SCREENSHOT_REPLY)
+        ? []
+        : [`Writing the reply in ${CORE} lacks "${SCREENSHOT_REPLY}"`];
     },
   },
 ];
