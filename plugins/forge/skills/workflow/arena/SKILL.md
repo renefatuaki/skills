@@ -1,7 +1,7 @@
 ---
 name: arena
 description: "Spawn N parallel candidates at the same task, pick a base, graft the strongest parts of the losers into it. Use for /arena, 'arena this', 'throw it in the arena', or when one attempt at a non-trivial artifact would lock in the wrong shape."
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/scripts/codex-model.mts *), Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/scripts/antigravity-model.mts *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/scripts/codex-model.mts *), Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/scripts/antigravity-model.mts *), Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/scripts/rotate-slot.mts *)
 disable-model-invocation: true
 argument-hint: "[task] [<n> candidates]"
 ---
@@ -16,7 +16,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Pick the runners from the `arena runners` line in `~/.claude/rules/models.md`, by default `fable/high`, `opus/high`, and `antigravity:neon/xhigh`. Resolve each entry per `${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/references/model-roles.md`. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive.
+3. Pick the runners from the `arena runners` line in `~/.claude/rules/models.md`, by default `fable/high`, `opus/high`, and `codex:astra/xhigh | antigravity:neon/xhigh`. Resolve each entry per `${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/references/model-roles.md`. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive.
 4. Give each candidate its own output location, per the **separate-before-serializing-shared-state** principle skill. A Claude seat that edits the repository gets `isolation: "worktree"` and a brief naming the base SHA to check out. A Codex or Antigravity seat runs in the parent's checkout, so create its worktree yourself (`git worktree add -b arena-<slug>-<n> <path> <base-sha>`) and name that path in its brief as the only place it may write. Artifacts outside the repository go to `/tmp/arena-<slug>/candidate-<n>/`.
 
 ## Phase B: Fan out
@@ -27,7 +27,7 @@ If a candidate produces no output, proceed with N-1 and note the dropout.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, spawn one read-only judge from the `arena cross-judge pool` line in `~/.claude/rules/models.md`, by default `opus/high`, `antigravity:neon/xhigh`, resolved per `${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/references/model-roles.md`: a `general-purpose` subagent whose prompt forbids edits, a read-only Codex slot, or a read-only Antigravity slot. The judge is never from the parent's vendor, and Fable counts as Claude for that check, so use the first entry from another vendor. An `inherit` entry is the parent model. If you do not know the parent's model, use the first entry that names a model and say that the vendor check did not run. If an entry cannot run, use the next entry from another vendor, or skip the judge, and say so. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
+After all Phase B candidates complete, spawn one read-only judge from the `arena cross-judge pool` line in `~/.claude/rules/models.md`, by default `opus/high`, `codex:astra/xhigh | antigravity:neon/xhigh`, resolved per `${CLAUDE_PLUGIN_ROOT}/skills/workflow/engineering/references/model-roles.md`: a `general-purpose` subagent whose prompt forbids edits, a read-only Codex slot, or a read-only Antigravity slot. The judge is never from the parent's vendor, and Fable counts as Claude for that check, so use the first entry from another vendor. An `inherit` entry is the parent model. If you do not know the parent's model, use the first entry that names a model and say that the vendor check did not run. If an entry cannot run, use the next entry from another vendor, or skip the judge, and say so. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
 
 ## Phase D: Pick a base
 
