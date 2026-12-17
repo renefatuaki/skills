@@ -76,6 +76,35 @@ const CASES: { name: string; failures: () => string[] }[] = [
         ),
   },
   {
+    name: 'Given pull-request-review checks out in place, when it builds, then the build keeps its default location and only the worktree route builds into the folder it tests',
+    failures: () => {
+      const path = 'plugins/forge/skills/github/pull-request-review/SKILL.md';
+      const text = read(path);
+
+      return [
+        ...(text.includes('`<folder>/DerivedData`')
+          ? [
+              `${path} builds into <folder>/DerivedData, the main checkout when it tests in place`,
+            ]
+          : []),
+        ...(text.includes(
+          'In a worktree, a build writes its output only into it, Xcode into `<path>/DerivedData`',
+        )
+          ? []
+          : [
+              `${path} does not send the worktree build into <path>/DerivedData`,
+            ]),
+        ...(text.includes(
+          'After a checkout in place, a build keeps its default location',
+        )
+          ? []
+          : [
+              `${path} does not keep the default build location after a checkout in place`,
+            ]),
+      ];
+    },
+  },
+  {
     name: 'Given every skill and playbook, when an agent reads where to build, then none tells it to build into the scratchpad',
     failures: () =>
       skillTexts.flatMap(path =>
