@@ -20,8 +20,11 @@ type Repository = {
   readonly nameWithOwner: string;
   /** The default branch and dev, which no run deletes. */
   readonly trunks: ReadonlySet<string>;
-  /** The bases of the open pull requests, which no run deletes either. */
-  readonly openBases: ReadonlySet<string>;
+  /**
+   * The heads and bases of the open pull requests, which no run deletes either, since deleting a head closes its pull request.
+   * @see {@link https://docs.github.com/en/pull-requests/how-tos/commit-changes/managing-branches-within-your-repository.md | Managing branches within your repository}
+   */
+  readonly openBranches: ReadonlySet<string>;
   /** The worktrees, the main checkout first. */
   readonly worktrees: readonly Worktree[];
   /** The tip of each local branch by its name. */
@@ -189,7 +192,7 @@ function cleanRepository(path: string): RepositoryReport {
   }
 }
 
-/** Drops the records of worktrees whose folder is gone, fetches origin and reads the branches, the worktrees and the bases of the open pull requests. */
+/** Drops the records of worktrees whose folder is gone, fetches origin and reads the branches, the worktrees and the heads and bases of the open pull requests. */
 function readRepository(path: string): Repository {
   git(path, ['worktree', 'prune']);
   git(path, ['fetch', '--prune', '--quiet', 'origin']);
@@ -201,26 +204,29 @@ function readRepository(path: string): Repository {
     );
 
   // https://cli.github.com/manual/gh_pr_list
-  const openPullRequests: { baseRefName: string }[] = JSON.parse(
-    gh(path, [
-      'pr',
-      'list',
-      '--repo',
-      view.nameWithOwner,
-      '--state',
-      'open',
-      '--limit',
-      String(OPEN_LIMIT),
-      '--json',
-      'baseRefName',
-    ]),
-  );
+  const openPullRequests: { baseRefName: string; headRefName: string }[] =
+    JSON.parse(
+      gh(path, [
+        'pr',
+        'list',
+        '--repo',
+        view.nameWithOwner,
+        '--state',
+        'open',
+        '--limit',
+        String(OPEN_LIMIT),
+        '--json',
+        'baseRefName,headRefName',
+      ]),
+    );
 
   return {
     path,
     nameWithOwner: view.nameWithOwner,
     trunks: new Set([view.defaultBranchRef.name, 'dev']),
-    openBases: new Set(openPullRequests.map(pr => pr.baseRefName)),
+    openBranches: new Set(
+      openPullRequests.flatMap(pr => [pr.baseRefName, pr.headRefName]),
+    ),
     worktrees: readWorktrees(path),
     branches: readBranches(path, 'refs/heads/'),
     remoteBranches: readBranches(path, 'refs/remotes/origin/'),
@@ -377,7 +383,7 @@ function cleanPullRequest(
   ]
     .filter(
       branch =>
-        !repository.trunks.has(branch) && !repository.openBases.has(branch),
+        !repository.trunks.has(branch) && !repository.openBranches.has(branch),
     )
     .map(branch => ({
       name: branch,
